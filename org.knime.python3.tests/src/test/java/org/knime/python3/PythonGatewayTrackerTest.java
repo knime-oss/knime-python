@@ -48,7 +48,9 @@
  */
 package org.knime.python3;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -105,7 +107,17 @@ public class PythonGatewayTrackerTest {
     }
 
     private static class DummyPythonGateway implements PythonGateway<DummyEntryPoint> {
+        private final IOException m_closeException;
+
         private boolean m_isClosed = false;
+
+        DummyPythonGateway() {
+            this(null);
+        }
+
+        DummyPythonGateway(final IOException closeException) {
+            m_closeException = closeException;
+        }
 
         @Override
         public DummyEntryPoint getEntryPoint() {
@@ -125,6 +137,9 @@ public class PythonGatewayTrackerTest {
         @Override
         public void close() throws IOException {
             m_isClosed = true;
+            if (m_closeException != null) {
+                throw m_closeException;
+            }
         }
 
         public boolean isClosed() {
@@ -197,5 +212,30 @@ public class PythonGatewayTrackerTest {
         TRACKER.createTrackedGateway(gateway);
         TRACKER.onPythonGatewayCreationGateClose();
         assertTrue(gateway.isClosed());
+    }
+
+    @SuppressWarnings("resource")
+    @Test
+    public void testTrackerClosesForCheckpoint() throws IOException {
+        final var gateway = new DummyPythonGateway();
+        TRACKER.createTrackedGateway(gateway);
+        TRACKER.clearForCheckpoint();
+        assertTrue("Gateway should be closed after clearForCheckpoint", gateway.isClosed());
+    }
+
+    @SuppressWarnings("resource")
+    @Test
+    public void testCheckpointCleanupPropagatesIOException() {
+        final var gateway = new DummyPythonGateway(new IOException("close failed"));
+        TRACKER.createTrackedGateway(gateway);
+
+        final var exception = assertThrows("Expected IOException when gateway close fails during checkpoint",
+            IOException.class, TRACKER::clearForCheckpoint);
+
+        assertTrue("Gateway should be closed even when IOException was thrown", gateway.isClosed());
+        assertEquals("Exception message should indicate aborting Python process failed",
+            "Aborting Python process failed.", exception.getMessage());
+        assertEquals("Original cause message should be preserved",
+            "close failed", exception.getCause().getMessage());
     }
 }

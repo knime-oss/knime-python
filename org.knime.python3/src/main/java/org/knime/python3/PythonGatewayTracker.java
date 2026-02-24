@@ -50,11 +50,15 @@ package org.knime.python3;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
+import org.knime.core.checkpoint.PhasedInit;
+import org.knime.core.checkpoint.PhasedInitSupport;
 import org.knime.core.node.NodeLogger;
 import org.knime.python3.PythonGatewayCreationGate.PythonGatewayCreationGateListener;
 
@@ -79,6 +83,18 @@ public final class PythonGatewayTracker implements PythonGatewayCreationGateList
 
     private PythonGatewayTracker() {
         m_openGateways = gatewaySet();
+        // Support CRaC (Coordinated Restore at Checkpoint) and close all connections prior to checkpointing
+        PhasedInitSupport.registerOrActivate(this, new PhasedInit<RuntimeException>() {
+            @Override
+            public void beforeCheckpoint() throws RuntimeException {
+                try {
+                    clearForCheckpoint();
+                } catch (IOException ex) {
+                    throw new UncheckedIOException(
+                        "Error when forcefully terminating Python processes before checkpointing", ex);
+                }
+            }
+        });
     }
 
     /**
@@ -107,15 +123,30 @@ public final class PythonGatewayTracker implements PythonGatewayCreationGateList
     }
 
     void clear() throws IOException {
+        clear(LOGGER::error,
+            "Found running Python processes (%d). Aborting them to allow installation process. "
+                + "If this leads to failures in node execution, "
+                + "please restart those nodes once the installation has finished. Triggered from thread '%s'.");
+    }
+
+    void clearForCheckpoint() throws IOException {
+        clear(LOGGER::info,
+            "Found running Python processes (%d). Aborting them prior to checkpointing. Triggered from thread '%s'.");
+    }
+
+    /**
+     * Closes all open gateways and logs a message using the provided consumer.
+     *
+     * @param logMessageConsumer consumer for logging messages
+     * @param logMessage message format string with placeholders for gateway count and thread name
+     * @throws IOException if an error occurs while closing the gateways
+     */
+    private void clear(final Consumer<String> logMessageConsumer, final String logMessage) throws IOException {
         if (m_openGateways.isEmpty()) {
             return;
         }
 
-        LOGGER.errorWithFormat(
-            "Found running Python processes (%d). Aborting them to allow installation process. "
-                + "If this leads to failures in node execution, "
-                + "please restart those nodes once the installation has finished. Triggered from thread '%s'.",
-            m_openGateways.size(), Thread.currentThread().getName());
+        logMessageConsumer.accept(String.format(logMessage, m_openGateways.size(), Thread.currentThread().getName()));
 
         var exceptions = new ArrayList<Exception>();
         for (var gateway : m_openGateways) {
