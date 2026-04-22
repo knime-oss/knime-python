@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
-import { DOMWrapper, VueWrapper, flushPromises, mount } from "@vue/test-utils";
+import { VueWrapper, flushPromises, mount } from "@vue/test-utils";
 
-import { Button, LoadingIcon } from "@knime/components";
+import { KdsButton } from "@knime/kds-components";
 import { editor, getScriptingService } from "@knime/scripting-editor";
-import CancelIcon from "@knime/styles/img/icons/circle-close.svg";
-import PlayIcon from "@knime/styles/img/icons/play.svg";
 
 import { useSessionStatusStore } from "@/store";
 import PythonEditorControls from "../PythonEditorControls.vue";
@@ -32,8 +30,9 @@ describe("PythonEditorControls", () => {
 
   const doMountAndGetButtons = async () => {
     const wrapper = (await doMount()).wrapper;
-    const runSelectedButton = wrapper.findAllComponents(Button).at(0)!;
-    const runAllButton = wrapper.findAllComponents(Button).at(1)!;
+    const buttons = wrapper.findAllComponents(KdsButton);
+    const runSelectedButton = buttons.at(0)!;
+    const runAllButton = buttons.at(1)!;
     return { wrapper, runSelectedButton, runAllButton };
   };
 
@@ -104,9 +103,14 @@ describe("PythonEditorControls", () => {
     });
 
     it("cancels script execution when clicking button during execution", async () => {
-      const runSelectedButton = wrapper.find(".run-selected-button");
-      await runSelectedButton.trigger("click");
-      await runSelectedButton.trigger("click");
+      vi.mocked(getScriptingService().sendToService).mockImplementation(() => {
+        return new Promise(() => {}); // never resolves to keep running state
+      });
+      const buttons = wrapper.findAllComponents(KdsButton);
+      const runSelectedButton = buttons.at(0)!;
+      runSelectedButton.vm.$emit("click");
+      await nextTick();
+      runSelectedButton.vm.$emit("click");
       vi.runAllTimers();
       await flushPromises();
       expect(getScriptingService().sendToService).toHaveBeenNthCalledWith(
@@ -122,71 +126,31 @@ describe("PythonEditorControls", () => {
   });
 
   describe("button texts", () => {
-    let wrapper: VueWrapper,
-      runAllButton: DOMWrapper<Element>,
-      runSelectedButton: DOMWrapper<Element>;
+    let runAllButton: VueWrapper<InstanceType<typeof KdsButton>>,
+      runSelectedButton: VueWrapper<InstanceType<typeof KdsButton>>;
 
     beforeEach(async () => {
-      wrapper = (await doMount()).wrapper;
-      runAllButton = wrapper.find(".run-all-button");
-      runSelectedButton = wrapper.find(".run-selected-button");
+      const buttons = await doMountAndGetButtons();
+      runAllButton = buttons.runAllButton;
+      runSelectedButton = buttons.runSelectedButton;
       await setValidEditorSelection();
     });
 
-    it("displays correct button texts when no script is running", () => {
-      expect(runAllButton.text()).toBe("Run all");
-      expect(runAllButton.findComponent(PlayIcon).exists()).toBeTruthy();
-      expect(runSelectedButton.text()).toBe("Run selected lines");
-      expect(runSelectedButton.findComponent(PlayIcon).exists()).toBeTruthy();
+    it("displays correct labels when no script is running", () => {
+      expect(runAllButton.text()).toContain("Run all");
+      expect(runSelectedButton.text()).toContain("Run selected lines");
     });
 
-    it("displays correct button texts when run all button is clicked", async () => {
+    it("displays cancel label when run all button is clicked", async () => {
       await runAllButton.trigger("click");
-      expect(runAllButton.text()).toContain("Running ...");
-      expect(runAllButton.findComponent(LoadingIcon).exists()).toBeTruthy();
-      expect(runAllButton.findComponent(PlayIcon).exists()).toBeFalsy();
-      expect(runSelectedButton.text()).toBe("Run selected lines");
+      expect(runAllButton.text()).toContain("Cancel");
+      expect(runSelectedButton.text()).toContain("Run selected lines");
     });
 
-    it("displays correct button texts when run selected lines button is clicked", async () => {
+    it("displays cancel label when run selected lines button is clicked", async () => {
       await runSelectedButton.trigger("click");
-      expect(runSelectedButton.text()).toContain("Running ...");
-      expect(
-        runSelectedButton.findComponent(LoadingIcon).exists(),
-      ).toBeTruthy();
-      expect(runSelectedButton.findComponent(PlayIcon).exists()).toBeFalsy();
-      expect(runAllButton.text()).toBe("Run all");
-    });
-
-    it("displays correct button texts on run all button mouseover", async () => {
-      vi.mocked(getScriptingService().sendToService).mockImplementation(() => {
-        return new Promise(() => {}); // wait forever
-      });
-      await runAllButton.trigger("click");
-      await runAllButton.trigger("mouseover");
-      expect(runAllButton.text()).toBe("Cancel");
-      expect(runAllButton.findComponent(CancelIcon).exists()).toBeTruthy();
-      await runAllButton.trigger("mouseleave");
-      expect(runAllButton.text()).toContain("Running ...");
-    });
-
-    it("displays correct button texts on run selected button mouseover", async () => {
-      vi.mocked(getScriptingService().sendToService).mockImplementation(() => {
-        return new Promise(() => {}); // wait forever
-      });
-      await runSelectedButton.trigger("click");
-      await runSelectedButton.trigger("mouseover");
-      expect(runSelectedButton.text()).toBe("Cancel");
-      expect(runSelectedButton.findComponent(CancelIcon).exists()).toBeTruthy();
-      await runSelectedButton.trigger("mouseleave");
-      expect(runSelectedButton.text()).toContain("Running ...");
-    });
-
-    it("does not display cancel on mouseover if script is not running", async () => {
-      await runAllButton.trigger("mouseover");
-      expect(runAllButton.text()).toBe("Run all");
-      await runSelectedButton.trigger("mouseover");
-      expect(runSelectedButton.text()).toBe("Run selected lines");
+      expect(runSelectedButton.text()).toContain("Cancel");
+      expect(runAllButton.text()).toContain("Run all");
     });
   });
 
@@ -224,6 +188,22 @@ describe("PythonEditorControls", () => {
       const { runSelectedButton } = await doMountAndGetButtons();
       await setValidEditorSelection();
       expect(runSelectedButton.props().disabled).toBeFalsy();
+    });
+
+    it("cancel is enabled without selection when running selected", async () => {
+      const { runSelectedButton } = await doMountAndGetButtons();
+      useSessionStatusStore().status = "RUNNING_SELECTED";
+      await nextTick();
+      expect(runSelectedButton.props().disabled).toBeFalsy();
+      expect(runSelectedButton.text()).toContain("Cancel");
+    });
+
+    it("cancel is enabled without selection when running all", async () => {
+      const { runAllButton } = await doMountAndGetButtons();
+      useSessionStatusStore().status = "RUNNING_ALL";
+      await nextTick();
+      expect(runAllButton.props().disabled).toBeFalsy();
+      expect(runAllButton.text()).toContain("Cancel");
     });
   });
 });

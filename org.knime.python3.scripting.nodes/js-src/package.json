@@ -27,11 +27,11 @@
     "postinstall": "license-check -c"
   },
   "dependencies": {
-    "@knime/components": "1.43.0",
-    "@knime/kds-components": "0.23.2",
-    "@knime/scripting-editor": "0.0.125",
-    "@knime/styles": "1.8.0",
-    "@knime/ui-extension-service": "2.6.0",
+    "@knime/components": "1.46.6",
+    "@knime/kds-components": "0.26.1",
+    "@knime/scripting-editor": "0.0.127",
+    "@knime/styles": "1.15.1",
+    "@knime/ui-extension-service": "2.8.1",
     "@vueuse/core": "13.8.0",
     "consola": "3.4.2",
     "vue": "3.5.18"
@@ -79,6 +79,7 @@
     "postcss-url": {
       "minimatch": "^10.2.4"
     },
-    "v-calendar": "https://github.com/knime-oss/v-calendar/archive/048477f.tar.gz"
+    "v-calendar": "https://github.com/knime-oss/v-calendar/archive/048477f.tar.gz",
+    "postcss": "^8.5.10"
   }
 }

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { type Ref, computed, ref } from "vue";
+import { computed } from "vue";
 
-import { Button, LoadingIcon } from "@knime/components";
+import { KdsButton } from "@knime/kds-components";
 import { editor } from "@knime/scripting-editor";
-import CancelIcon from "@knime/styles/img/icons/circle-close.svg";
-import PlayIcon from "@knime/styles/img/icons/play.svg";
 
 import { useExecutableSelectionStore, useSessionStatusStore } from "@/store";
 import { pythonScriptingService } from "../python-scripting-service";
@@ -20,40 +18,10 @@ const runningSelected = computed(
   () => sessionStatus.status === "RUNNING_SELECTED",
 );
 const runningAll = computed(() => sessionStatus.status === "RUNNING_ALL");
-const running = computed(() => runningAll.value || runningSelected.value);
-const mouseOverRunAll = ref(false);
-const mouseOverRunSelected = ref(false);
 const executableSelection = useExecutableSelectionStore();
 
-const buttonText = (
-  initialText: string,
-  buttonClickedAndRunning: Ref<boolean>,
-  hovering: Ref<boolean>,
-): string => {
-  if (!buttonClickedAndRunning.value) {
-    return initialText;
-  }
-  if (hovering.value) {
-    return "Cancel";
-  } else {
-    return "Running ...";
-  }
-};
-
-const runAllButtonText = computed((): string => {
-  return buttonText("Run all", runningAll, mouseOverRunAll);
-});
-
-const runSelectedButtonText = computed((): string => {
-  return buttonText(
-    "Run selected lines",
-    runningSelected,
-    mouseOverRunSelected,
-  );
-});
-
 const runButtonClicked = (runningAllOrSelected: "runAll" | "runSelected") => {
-  if (running.value) {
+  if (runningAll.value || runningSelected.value) {
     // NB: The service will change the session status and handle errors
     pythonScriptingService.killInteractivePythonSession();
   } else if (runningAllOrSelected === "runAll") {
@@ -62,72 +30,53 @@ const runButtonClicked = (runningAllOrSelected: "runAll" | "runSelected") => {
     pythonScriptingService.runSelectedLines();
   }
 };
-
-const onHoverRunButton = (
-  button: "runAll" | "runSelected",
-  type: "mouseover" | "mouseleave",
-) => {
-  const buttonRef =
-    button === "runAll" ? mouseOverRunAll : mouseOverRunSelected;
-  buttonRef.value = type === "mouseover";
-};
 </script>
 
 <template>
-  <div>
-    <Button
-      compact
-      with-border
+  <div class="editor-controls">
+    <KdsButton
       :disabled="
-        !sessionStatus.isRunningSupported ||
-        (running && !runningSelected) ||
-        executableSelection.isMissing ||
-        !hasSelection
+        runningSelected
+          ? false
+          : !sessionStatus.isRunningSupported ||
+            runningAll ||
+            executableSelection.isMissing ||
+            !hasSelection
       "
+      :leading-icon="runningSelected ? 'x-close' : 'execute'"
+      :label="runningSelected ? 'Cancel' : 'Run selected lines'"
+      :title="
+        runningSelected
+          ? 'Cancel execution'
+          : 'Run selected lines (Ctrl+Shift+Enter)'
+      "
+      variant="outlined"
+      size="medium"
       class="run-selected-button"
-      title="Run selected lines – Ctrl Shift Enter"
       @click="runButtonClicked('runSelected')"
-      @mouseover="onHoverRunButton('runSelected', 'mouseover')"
-      @mouseleave="onHoverRunButton('runSelected', 'mouseleave')"
-    >
-      <div>
-        <PlayIcon v-if="!runningSelected" />
-        <LoadingIcon v-else-if="!mouseOverRunSelected" class="spinning" />
-        <CancelIcon v-else />
-        {{ runSelectedButtonText }}
-      </div>
-    </Button>
-    <Button
-      title="Run – Shift Enter"
+    />
+    <KdsButton
       :disabled="
-        !sessionStatus.isRunningSupported ||
-        (running && !runningAll) ||
-        executableSelection.isMissing
+        runningAll
+          ? false
+          : !sessionStatus.isRunningSupported ||
+            runningSelected ||
+            executableSelection.isMissing
       "
+      :leading-icon="runningAll ? 'x-close' : 'execute'"
+      :label="runningAll ? 'Cancel' : 'Run all'"
+      :title="runningAll ? 'Cancel execution' : 'Run all (Shift+Enter)'"
+      variant="filled"
+      size="medium"
       class="run-all-button"
-      primary
-      compact
       @click="runButtonClicked('runAll')"
-      @mouseover="onHoverRunButton('runAll', 'mouseover')"
-      @mouseleave="onHoverRunButton('runAll', 'mouseleave')"
-    >
-      <div>
-        <PlayIcon v-if="!runningAll" />
-        <LoadingIcon v-else-if="!mouseOverRunAll" class="spinning" />
-        <CancelIcon v-else />
-        {{ runAllButtonText }}
-      </div>
-    </Button>
+    />
   </div>
 </template>
 
 <style scoped lang="postcss">
-.run-selected-button {
-  width: 180px;
-}
-
-.run-all-button {
-  width: 120px;
-  margin-left: 13px;
+.editor-controls {
+  display: flex;
+  gap: var(--kds-spacing-container-0-5x);
 }
 </style>
