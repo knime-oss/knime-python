@@ -78,6 +78,7 @@
     "lodash-es": "^4.17.23",
     "postcss-url": {
       "minimatch": "^10.2.4"
-    }
+    },
+    "v-calendar": "https://github.com/knime-oss/v-calendar/archive/048477f.tar.gz"
   }
 }
