@@ -2,8 +2,12 @@
 import { type Ref, nextTick, onMounted, ref, watch } from "vue";
 import * as monaco from "monaco-editor";
 
-import { FunctionButton, type MenuItem } from "@knime/components";
-import { KdsTabBar, type KdsTabBarItem } from "@knime/kds-components";
+import { type MenuItem } from "@knime/components";
+import {
+  KdsButton,
+  KdsTabBar,
+  type KdsTabBarItem,
+} from "@knime/kds-components";
 import {
   type ConsoleHandler,
   type GenericNodeSettings,
@@ -18,7 +22,6 @@ import {
 import SettingsIcon from "@knime/styles/img/icons/cog.svg";
 import FileCogIcon from "@knime/styles/img/icons/file-cog.svg";
 import FileTextIcon from "@knime/styles/img/icons/file-text.svg";
-import TrashIcon from "@knime/styles/img/icons/trash.svg";
 
 import EnvironmentSettings from "@/components/EnvironmentSettings.vue";
 import LastActionStatus from "@/components/LastActionStatus.vue";
@@ -234,9 +237,15 @@ onMounted(async () => {
         />
       </template>
       <template #bottomPaneTabControlsSlot:console>
-        <FunctionButton class="clear-button" @click="consoleHandler.clear">
-          <TrashIcon />
-        </FunctionButton>
+        <KdsButton
+          :destructive="false"
+          :disabled="false"
+          size="medium"
+          ariaLabel="Clear console"
+          leading-icon="trash"
+          variant="transparent"
+          @click="consoleHandler.clear"
+        />
       </template>
     </ScriptingEditor>
   </main>

@@ -12,6 +12,11 @@ export default [
       "vitest/no-import-node-test": "error",
       // TODO enable this rule when updating to vitest >= 3.x
       "vitest/prefer-called-exactly-once-with": "off",
+      "vue/attribute-hyphenation": [
+        "error",
+        "always",
+        { ignore: ["ariaLabel"] },
+      ],
     },
   },
 ];
