@@ -77,7 +77,6 @@ import org.knime.python3.scripting.nodes2.PythonScriptNodeModel;
  *
  * @author Benjamin Wilhelm, KNIME GmbH, Konstanz, Germany
  */
-@SuppressWarnings("restriction") // the UIExtension node dialog API is still restricted
 public final class PythonScriptNodeFactory extends ConfigurableNodeFactory<PythonScriptNodeModel>
     implements NodeDialogFactory {
 
@@ -127,4 +126,10 @@ public final class PythonScriptNodeFactory extends ConfigurableNodeFactory<Pytho
         b.addExtendableOutputPortGroup(PORTGR_ID_OUT_OBJECT, PickledObjectFileStorePortObject.TYPE);
         return Optional.of(b);
     }
+
+    @Override
+    public boolean hasKaiNodeInterface() {
+        return false;
+    }
+
 }

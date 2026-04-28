@@ -77,7 +77,6 @@ import org.knime.python3.views.HtmlFileNodeView;
  *
  * @author Benjamin Wilhelm, KNIME GmbH, Konstanz, Germany
  */
-@SuppressWarnings("restriction") // the UIExtension API is still restricted
 public class PythonViewNodeFactory extends ConfigurableNodeFactory<PythonScriptNodeModel>
     implements NodeDialogFactory, NodeViewFactory<PythonScriptNodeModel> {
 
@@ -158,4 +157,10 @@ public class PythonViewNodeFactory extends ConfigurableNodeFactory<PythonScriptN
             // Dummy
         }
     }
+
+    @Override
+    public boolean hasKaiNodeInterface() {
+        return false;
+    }
+
 }
