@@ -52,7 +52,7 @@ export const setSelectedExecutable = (args: Partial<ExecutableStore>): void => {
 };
 
 export type SessionStatus = "IDLE" | "RUNNING_ALL" | "RUNNING_SELECTED";
-type LastActionStatus = ExecutionResult | "RESET" | "RESET_FAILED";
+export type LastActionStatus = ExecutionResult | "RESET" | "RESET_FAILED";
 export type SessionStatusStore = {
   status: SessionStatus;
   lastActionResult?: LastActionStatus;

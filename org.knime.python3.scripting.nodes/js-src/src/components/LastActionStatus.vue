@@ -1,74 +1,46 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { KdsLiveStatus } from "@knime/kds-components";
+import type { KdsLiveStatusStatus } from "@knime/kds-components";
+
 import { useSessionStatusStore } from "@/store";
+import type { LastActionStatus } from "@/store";
 
 const sessionStatus = useSessionStatusStore();
 
-const errorState = { text: "Execution failed", class: "error" };
-const lastActionStatus = {
-  RUNNING: { text: "Running...", class: "default" },
-  SUCCESS: { text: "Execution successful", class: "success" },
-  CANCELLED: { text: "Execution cancelled", class: "cancel" },
+type StatusDisplay = { text: string; status: KdsLiveStatusStatus };
+
+const runningState: StatusDisplay = { text: "Running...", status: "green" };
+const errorState: StatusDisplay = { text: "Execution failed", status: "red" };
+
+const lastActionStatusMap: Record<LastActionStatus, StatusDisplay> = {
+  SUCCESS: { text: "Execution successful", status: "green" },
+  CANCELLED: { text: "Execution cancelled", status: "red" },
   KNIME_ERROR: errorState,
   FATAL_ERROR: errorState,
   EXECUTION_ERROR: errorState,
   RESET_FAILED: errorState,
-  RESET: { text: "Values reset successfully", class: "success" },
-  IDLE: { text: "", class: "hidden" },
+  RESET: { text: "Values reset successfully", status: "green" },
 };
 
-const executionStatusText = computed(() => {
+const executionStatusText = computed((): StatusDisplay | null => {
   if (sessionStatus.status.includes("RUNNING")) {
-    return lastActionStatus.RUNNING;
+    return runningState;
   }
   const lastExecutionResult = sessionStatus.lastActionResult;
   if (lastExecutionResult) {
-    return lastActionStatus[lastExecutionResult];
+    return lastActionStatusMap[lastExecutionResult];
   }
-  return lastActionStatus.IDLE;
+  return null;
 });
 </script>
 
 <template>
-  <div class="status-wrapper" :class="{ [executionStatusText.class]: true }">
-    <div class="dot" />
-    <div>{{ executionStatusText.text }}</div>
-  </div>
+  <KdsLiveStatus
+    v-if="executionStatusText"
+    :label="executionStatusText.text"
+    size="large"
+    :status="executionStatusText.status"
+  />
 </template>
-
-<style scoped lang="postcss">
-.default {
-  --status-color: var(--knime-dove-gray);
-}
-
-.success {
-  --status-color: var(--knime-meadow);
-}
-
-.error,
-.cancel {
-  --status-color: var(--knime-coral-dark);
-}
-
-.hidden {
-  display: none;
-}
-
-.status-wrapper {
-  display: flex;
-  flex-direction: row;
-  gap: 10px;
-  align-items: center;
-  justify-content: left;
-  width: 180px;
-  color: var(--status-color);
-}
-
-.dot {
-  width: 5px;
-  height: 5px;
-  background-color: var(--status-color);
-  border-radius: 50%;
-}
-</style>
