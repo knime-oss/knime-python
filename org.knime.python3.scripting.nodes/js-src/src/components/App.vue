@@ -29,7 +29,7 @@ import {
   getPythonInitialData,
   pythonScriptingService,
 } from "@/python-scripting-service";
-import { useExecutableSelectionStore } from "@/store";
+import { useExecutableSelectionStore, useSessionStatusStore } from "@/store";
 
 const menuItems: MenuItem[] = [
   {
@@ -223,6 +223,12 @@ onMounted(async () => {
             (console: ConsoleHandler) => {
               setConsoleHandler(console);
               initConsoleEventHandler();
+              if (!useSessionStatusStore().isRunningSupported) {
+                console.writeln({
+                  warning:
+                    'Missing input data. Connect all input ports and execute preceding nodes to enable script execution.',
+                });
+              }
             }
           "
         />

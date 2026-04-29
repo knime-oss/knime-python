@@ -23,7 +23,11 @@ import {
   createPythonSettingsServiceMock,
 } from "@/__mocks__/mock-data";
 import { pythonScriptingService } from "@/python-scripting-service";
-import { setSelectedExecutable, useExecutableSelectionStore } from "@/store";
+import {
+  setSelectedExecutable,
+  useExecutableSelectionStore,
+  useSessionStatusStore,
+} from "@/store";
 import type {
   ExecutableOption,
   PythonScriptingNodeSettings,
@@ -301,6 +305,42 @@ describe("App.vue", () => {
     expect(consoleSpy).toHaveBeenCalledWith({
       error:
         'Flow variable "conda.environment1" is missing, therefore no Python executable could be started',
+    });
+  });
+
+  describe("missing input warning", () => {
+    const mockConsoleHandler = () => ({
+      write: vi.fn(),
+      writeln: vi.fn(),
+      clear: vi.fn(),
+    });
+    const warning = {
+      warning:
+        "Missing input data. Connect all input ports and execute preceding nodes to enable script execution.",
+    };
+
+    it("writes warning to console when running is not supported", async () => {
+      const { wrapper } = await doMount();
+      useSessionStatusStore().isRunningSupported = false;
+
+      const handler = mockConsoleHandler();
+      wrapper
+        .findComponent({ name: "OutputConsole" })
+        .vm.$emit("console-created", handler);
+
+      expect(handler.writeln).toHaveBeenCalledWith(warning);
+    });
+
+    it("does not write warning to console when running is supported", async () => {
+      const { wrapper } = await doMount();
+      useSessionStatusStore().isRunningSupported = true;
+
+      const handler = mockConsoleHandler();
+      wrapper
+        .findComponent({ name: "OutputConsole" })
+        .vm.$emit("console-created", handler);
+
+      expect(handler.writeln).not.toHaveBeenCalled();
     });
   });
 

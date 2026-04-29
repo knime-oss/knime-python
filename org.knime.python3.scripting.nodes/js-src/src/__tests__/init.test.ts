@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { consoleHandler, initMocked } from "@knime/scripting-editor";
+import { initMocked } from "@knime/scripting-editor";
 
 import { DEFAULT_INITIAL_DATA } from "@/__mocks__/mock-data";
 import { initPython } from "@/init";
@@ -34,27 +34,6 @@ describe("init.ts", () => {
       initPython();
 
       expect(sessionStatus.isRunningSupported).toBe(false);
-    });
-
-    it("should log warning if no inputs are available", () => {
-      initMocked({
-        initialData: {
-          ...DEFAULT_INITIAL_DATA,
-          inputConnectionInfo: [
-            { status: "OK", isOptional: false },
-            { status: "UNEXECUTED_CONNECTION", isOptional: false },
-          ],
-        },
-      });
-
-      const consoleSpy = vi.spyOn(consoleHandler, "writeln");
-      initPython();
-
-      expect(consoleSpy).toHaveBeenCalledOnce();
-      expect(consoleSpy).toHaveBeenCalledWith({
-        warning:
-          "Missing input data. Connect all input ports and execute preceding nodes to enable script execution.",
-      });
     });
   });
 });

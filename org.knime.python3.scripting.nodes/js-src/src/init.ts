@@ -1,4 +1,4 @@
-import { consoleHandler, getScriptingService } from "@knime/scripting-editor";
+import { getScriptingService } from "@knime/scripting-editor";
 
 import { getPythonInitialData } from "./python-scripting-service";
 import { sendErrorToConsole } from "./send-error-to-console";
@@ -52,11 +52,4 @@ export const initPython = () => {
   sessionStatus.isRunningSupported = initialData.inputConnectionInfo.every(
     (port) => port.isOptional || port.status === "OK",
   );
-
-  if (!sessionStatus.isRunningSupported) {
-    consoleHandler.writeln({
-      warning:
-        "Missing input data. Connect all input ports and execute preceding nodes to enable script execution.",
-    });
-  }
 };
