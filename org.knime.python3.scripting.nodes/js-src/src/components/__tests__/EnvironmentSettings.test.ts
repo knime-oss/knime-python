@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 
-import { Dropdown } from "@knime/components";
+import { KdsDropdown, KdsNavigation } from "@knime/kds-components";
 import {
   consoleHandler,
   getScriptingService,
@@ -51,7 +51,7 @@ describe("EnvironmentSettings", () => {
 
     (wrapper.vm as any).selectedEnv = "default";
     await wrapper.vm.$nextTick();
-    expect(wrapper.findComponent(Dropdown).exists()).toBeFalsy();
+    expect(wrapper.findComponent(KdsDropdown).exists()).toBeFalsy();
   });
 
   it("displays executable options if conda is selected", async () => {
@@ -59,7 +59,7 @@ describe("EnvironmentSettings", () => {
 
     (wrapper.vm as any).selectedEnv = "conda";
     await wrapper.vm.$nextTick();
-    expect(wrapper.findComponent(Dropdown).exists()).toBeTruthy();
+    expect(wrapper.findComponent(KdsDropdown).exists()).toBeTruthy();
   });
 
   it("notifies backend if executable was changed", async () => {
@@ -106,15 +106,14 @@ describe("EnvironmentSettings", () => {
 
       (wrapper.vm as any).selectedEnv = "conda";
       await wrapper.vm.$nextTick();
-      const errorText = wrapper.find(".error-text");
-      expect(errorText.exists()).toBeTruthy();
-      expect(errorText.text()).toContain(
+      const dropdown = wrapper.findComponent(KdsDropdown);
+      expect(dropdown.props("error")).toBe(true);
+      expect(dropdown.props("subText")).toContain(
         "Connect Conda Environment Propagation Node to Python Script Node",
       );
     });
 
-    it("displays error if missing executable is selected", async () => {
-      // missing executable
+    const initWithMissingExecutable = () => {
       initMocked({
         initialData: {
           ...DEFAULT_INITIAL_DATA,
@@ -124,29 +123,24 @@ describe("EnvironmentSettings", () => {
           ],
         },
       });
+    };
+
+    it("displays error if missing executable is selected", async () => {
+      initWithMissingExecutable();
 
       const wrapper = await doMount();
 
       (wrapper.vm as any).selectedEnv = "conda";
       await wrapper.vm.$nextTick();
-      const errorText = wrapper.find(".error-text");
-      expect(errorText.exists()).toBeTruthy();
-      expect(errorText.text()).toContain(
+      const dropdown = wrapper.findComponent(KdsDropdown);
+      expect(dropdown.props("error")).toBe(true);
+      expect(dropdown.props("subText")).toContain(
         "The currently selected flow variable is not available",
       );
     });
 
     it("does not restart session if selected executable is missing", async () => {
-      // missing executable
-      initMocked({
-        initialData: {
-          ...DEFAULT_INITIAL_DATA,
-          executableOptionsList: [
-            executableOptionsMock[0],
-            { type: "MISSING_VAR", id: "conda.environment1" },
-          ],
-        },
-      });
+      initWithMissingExecutable();
 
       const wrapper = await doMount();
 
@@ -160,5 +154,45 @@ describe("EnvironmentSettings", () => {
         "killSession",
       );
     });
+  });
+
+  describe("navigation", () => {
+    it("emits 'back' when the back nav item is selected", async () => {
+      const wrapper = await doMount();
+
+      const nav = wrapper.findComponent(KdsNavigation);
+      expect(nav.exists()).toBe(true);
+
+      nav.vm.$emit("update:modelValue", "back");
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.emitted("back")).toBeTruthy();
+      expect(wrapper.emitted("back")?.length).toBe(1);
+      // selection should be reverted to the previous one
+      expect((wrapper.vm as any).selectedNavItem).toBe("python-environment");
+    });
+
+    it.each([
+      [
+        "knime-documentation",
+        "https://docs.knime.com/latest/python_installation_guide/index.html#_introduction",
+      ],
+      [
+        "knime-python-api",
+        "https://knime-python.readthedocs.io/en/stable/script-api.html",
+      ],
+    ])(
+      "configures external link via 'to' property for %s",
+      async (navId, expectedUrl) => {
+        const wrapper = await doMount();
+
+        const nav = wrapper.findComponent(KdsNavigation);
+        const items = nav.props("items") as { id: string; to?: string }[];
+        const item = items.find((i) => i.id === navId);
+
+        expect(item).toBeDefined();
+        expect(item?.to).toBe(expectedUrl);
+      },
+    );
   });
 });

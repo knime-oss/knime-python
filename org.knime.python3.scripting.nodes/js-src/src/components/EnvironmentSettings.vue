@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { type Ref, computed, onMounted, onUnmounted, ref, watch } from "vue";
 
-import { Dropdown, Label, RadioButtons } from "@knime/components";
+import {
+  KdsDropdown,
+  KdsNavigation,
+  type KdsNavigationItem,
+  KdsRadioButtonGroup,
+} from "@knime/kds-components";
 import { getSettingsService } from "@knime/scripting-editor";
 
 import {
@@ -14,6 +19,10 @@ import {
   useExecutableSettingStore,
 } from "@/store";
 import type { ExecutableOption } from "@/types/common";
+
+const emit = defineEmits<{
+  (e: "back"): void;
+}>();
 
 const executableSelection = useExecutableSelectionStore();
 const selectedEnv: Ref<"default" | "conda"> = ref(
@@ -126,77 +135,138 @@ const updateLiveExecutableSelection = () => {
 
 watch(selectedEnv, updateLiveExecutableSelection);
 watch(selectedExecutableOption, updateLiveExecutableSelection);
+
+const selectedNavItem = ref("python-environment");
+
+const settingsNavItems: KdsNavigationItem[] = [
+  {
+    id: "back",
+    label: "Back",
+    leadingIcon: "back",
+    separator: true,
+  },
+  {
+    id: "python-environment",
+    label: "Python environment",
+    leadingIcon: "python",
+    separator: true,
+  },
+  {
+    id: "knime-documentation",
+    label: "KNIME Documentation",
+    leadingIcon: "file-text",
+    trailingIcon: "external-link",
+    to: "https://docs.knime.com/latest/python_installation_guide/index.html#_introduction",
+  },
+  {
+    id: "knime-python-api",
+    label: "KNIME Python Script API",
+    leadingIcon: "file-text",
+    trailingIcon: "external-link",
+    to: "https://knime-python.readthedocs.io/en/stable/script-api.html",
+  },
+];
+
+watch(selectedNavItem, (newVal, oldVal) => {
+  if (newVal === "back") {
+    selectedNavItem.value = oldVal;
+    emit("back");
+  }
+});
 </script>
 
 <template>
-  <div class="container">
-    <RadioButtons
-      v-model="selectedEnv"
-      class="radio-buttons"
-      alignment="vertical"
-      :possible-values="[
-        {
-          id: 'default',
-          text: 'Python environment selected in KNIME preferences',
-          subtext:
-            'Choose this option for projects that do not require specific package versions or isolated environments, ' +
-            'or if you want to use the same Python environment in all your workflows.',
-        },
-        {
-          id: 'conda',
-          text: 'Conda environment with Conda Environment Propagation Node',
-          subtext:
-            'Choose this option to use a dedicated and shareable Python environment for this node.',
-        },
-      ]"
-    />
-    <div
-      v-if="selectedEnv === 'conda' && dropDownOptions !== null"
-      class="flow-variable-selection"
-    >
-      <Label #default="{ flowVarDropdown }" text="Conda flow variable">
-        <!-- eslint-disable vue/attribute-hyphenation typescript complains with ':aria-label' instead of ':ariaLabel'-->
-        <Dropdown
-          :id="flowVarDropdown"
+  <div class="main-content">
+    <div class="panel-left">
+      <KdsNavigation
+        v-model="selectedNavItem"
+        :items="settingsNavItems"
+        ariaLabel="Settings"
+      />
+    </div>
+    <div class="container">
+      <h1 class="headline">Python Environment</h1>
+      <KdsRadioButtonGroup
+        v-model="selectedEnv"
+        class="radio-buttons"
+        alignment="vertical"
+        :possible-values="[
+          {
+            id: 'default',
+            text: 'Python environment selected in KNIME preferences',
+            helperText:
+              'Choose this option for projects that do not require specific package versions or isolated environments, ' +
+              'or if you want to use the same Python environment in all your workflows.',
+          },
+          {
+            id: 'conda',
+            text: 'Conda environment with Conda Environment Propagation Node',
+            helperText:
+              'Choose this option to use a dedicated and shareable Python environment for this node.',
+          },
+        ]"
+      />
+      <div
+        v-if="selectedEnv === 'conda' && dropDownOptions !== null"
+        class="flow-variable-selection"
+      >
+        <KdsDropdown
           v-model="selectedExecutableOption"
           class="flow-var-dropdown"
-          :ariaLabel="'Executable Selection Dropdown'"
-          :is-valid="hasDropDownOptions && !isMissingVarSelected"
+          label="Conda environment variable"
+          :error="!hasDropDownOptions || isMissingVarSelected"
+          :sub-text="
+            !hasDropDownOptions
+              ? 'Connect Conda Environment Propagation Node to Python Script Node.'
+              : isMissingVarSelected
+                ? 'The currently selected flow variable is not available.'
+                : undefined
+          "
           :disabled="!hasDropDownOptions"
-          placeholder="Select flow variable"
-          :possible-values="dropDownOptions"
+          placeholder="Select variable"
+          :possible-values="dropDownOptions ?? []"
         />
-      </Label>
-      <div v-if="!hasDropDownOptions" class="error-text">
-        Connect Conda Environment Propagation Node to Python Script Node.
-      </div>
-      <div v-if="isMissingVarSelected" class="error-text">
-        The currently selected flow variable is not available.
       </div>
     </div>
   </div>
 </template>
 
 <style scoped lang="postcss">
-.container {
-  margin-top: 80px;
-  margin-left: 80px;
-
-  & .flow-variable-selection {
-    width: 400px;
-    margin-left: 25px;
-
-    & .error-text {
-      margin-top: 8px;
-      font-size: 12px;
-      line-height: 14px;
-      color: var(--knime-coral-dark);
-    }
-  }
+.main-content {
+  display: flex;
+  height: 100%;
 }
 
-.radio-buttons {
-  --radio-button-margin: 0 0 30px 0;
+.panel-left {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--kds-spacing-container-0-75x);
+  padding-right: var(--kds-spacing-container-0-75x);
+  padding-left: var(--kds-spacing-container-0-75x);
+  background-color: var(--kds-color-surface-default);
+  border-right: var(--kds-border-base-subtle);
+}
+
+.container {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--kds-spacing-container-2x);
+  padding: var(--kds-spacing-container-4x);
+  overflow-y: auto;
+  background-color: var(--kds-color-surface-default);
+}
+
+.headline {
+  font: var(--kds-font-base-display-small);
+  color: var(--kds-color-text-and-icon-neutral);
+}
+
+.flow-var-dropdown {
+  max-width: var(--kds-dimension-component-width-25x);
+}
+
+.radio-buttons :deep(.options) {
+  gap: var(--kds-spacing-container-1-5x);
 }
 </style>
-@/python-initial-data-service

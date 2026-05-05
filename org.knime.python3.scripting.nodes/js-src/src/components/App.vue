@@ -188,12 +188,10 @@ onMounted(async () => {
       ]"
       @menu-item-clicked="onMenuItemClicked"
     >
-      <template #settings-title>
-        {{ currentSettingsMenuItem?.title }}
-      </template>
-      <template #settings-content>
+      <template #settings-content="{ closeSettingsPage }">
         <EnvironmentSettings
           v-if="currentSettingsMenuItem?.title === 'Select Environment'"
+          @back="closeSettingsPage"
         />
       </template>
       <template #code-editor-controls>
