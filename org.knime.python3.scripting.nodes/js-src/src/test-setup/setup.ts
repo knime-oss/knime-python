@@ -24,9 +24,9 @@ initMocked({
   scriptingService: {
     sendToService: vi.fn(),
     callRpcMethod: vi.fn(),
+    sendAlert: vi.fn(),
     getOutputPreviewTableInitialData: vi.fn(() => Promise.resolve(undefined)),
     registerEventHandler: vi.fn(),
-    // @ts-expect-error Mock doesn't fully implement MonacoLSPConnection interface
     connectToLanguageServer: vi.fn(() =>
       Promise.resolve({ changeConfiguration: vi.fn() }),
     ),
