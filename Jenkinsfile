@@ -21,7 +21,8 @@ library "knime-pipeline@$BN"
 
 def baseBranch = (BN == KNIMEConstants.NEXT_RELEASE_BRANCH ? 'master' : BN.replace('releases/', ''))
 
-/** Return parameters to select python environment to run workflowtests with */
+/** Return parameters to select python environment to run workflowtests with 
+*/
 def getWFTestsPythonEnvParameters() {
     def pythonParams = []
     for (c in WF_TESTS_PYTHON_ENVS) {
@@ -50,7 +51,7 @@ properties([
 ])
 
 try {
-    node('maven && java21 && ubuntu22.04 && workflow-tests') {
+    node('java21 && ubuntu22.04 && workflow-tests') {
         knimetools.defaultTychoBuild(updateSiteProject: 'org.knime.update.python')
     }
 
