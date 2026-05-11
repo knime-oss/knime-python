@@ -52,15 +52,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.knime.core.node.InvalidSettingsException;
 import org.knime.core.node.port.PortObjectSpec;
 import org.knime.core.webui.node.dialog.NodeAndVariableSettingsRO;
 import org.knime.core.webui.node.dialog.NodeAndVariableSettingsWO;
 import org.knime.core.webui.node.dialog.SettingsType;
 import org.knime.core.webui.node.dialog.defaultdialog.DefaultKaiNodeInterface;
-import org.knime.core.webui.node.dialog.defaultdialog.util.serialize.JsonNodeSettingsMapperUtil;
 import org.knime.core.webui.node.dialog.kai.KaiNodeInterface;
 import org.knime.python3.nodes.proxy.NodeDialogProxy;
 import org.knime.python3.nodes.settings.JsonNodeSettingsSchema;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * {@link KaiNodeInterface} implementation for Python based nodes.
@@ -69,6 +72,8 @@ import org.knime.python3.nodes.settings.JsonNodeSettingsSchema;
  */
 @SuppressWarnings("restriction")
 final class ExtensionKaiNodeInterface implements KaiNodeInterface {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final Supplier<NodeDialogProxy> m_proxyProvider;
 
@@ -103,11 +108,20 @@ final class ExtensionKaiNodeInterface implements KaiNodeInterface {
     @Override
     public void applyConfigureResponse(final String response,
         final Map<SettingsType, NodeAndVariableSettingsRO> previousSettings,
-        final Map<SettingsType, NodeAndVariableSettingsWO> settings) {
+        final Map<SettingsType, NodeAndVariableSettingsWO> settings) throws InvalidSettingsException {
         try (var proxy = m_proxyProvider.get()) {
             var schema = proxy.getSettingsSchema(m_extensionVersion);
-            var data = JsonNodeSettingsMapperUtil.getNestedJsonObject(response, "data");
-            schema.createFromJson(data).saveTo(settings.get(SettingsType.MODEL));
+            var unwrapped = unwrapDataEnvelope(response);
+            schema.createFromJson(unwrapped).saveTo(settings.get(SettingsType.MODEL));
+        }
+    }
+
+    private static String unwrapDataEnvelope(final String response) throws InvalidSettingsException {
+        try {
+            var parsedResponse = OBJECT_MAPPER.readTree(response);
+            return parsedResponse.has("data") ? parsedResponse.get("data").toString() : response;
+        } catch (JsonProcessingException ex) {
+            throw new InvalidSettingsException("Failed to parse the AI response.", ex);
         }
     }
 
