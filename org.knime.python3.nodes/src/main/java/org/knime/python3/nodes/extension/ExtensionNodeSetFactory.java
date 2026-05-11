@@ -86,7 +86,6 @@ import org.knime.core.webui.node.dialog.NodeDialogManager;
 import org.knime.core.webui.node.dialog.SettingsType;
 import org.knime.core.webui.node.dialog.defaultdialog.DefaultNodeSettingsServiceWithVariables;
 import org.knime.core.webui.node.dialog.kai.KaiNodeInterface;
-import org.knime.core.webui.node.dialog.kai.KaiNodeInterfaceFactory;
 import org.knime.core.webui.node.view.NodeView;
 import org.knime.core.webui.node.view.NodeViewFactory;
 import org.knime.python3.nodes.DelegatingNodeModel;
@@ -174,7 +173,7 @@ public abstract class ExtensionNodeSetFactory implements NodeSetFactory, Categor
      */
     public static final class DynamicExtensionNodeFactory extends ConfigurableNodeFactory<DelegatingNodeModel>
         implements NodeDialogFactory, NodeViewFactory<DelegatingNodeModel>, BundleNameProvider,
-        ParameterizedNodeFactory, KaiNodeInterfaceFactory {
+        ParameterizedNodeFactory {
 
         private NodeProxyProvider m_proxyProvider;
 
@@ -407,6 +406,11 @@ public abstract class ExtensionNodeSetFactory implements NodeSetFactory, Categor
         @Override
         public String getFactoryIdUniquifier() {
             return m_factoryIdUniquifier;
+        }
+
+        @Override
+        public boolean hasKaiNodeInterface() {
+            return true;
         }
 
         @Override
