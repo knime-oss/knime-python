@@ -40,7 +40,11 @@ properties([
     parameters(
         workflowTests.getConfigurationsAsParameters() + \
         getWFTestsPythonEnvParameters() + \
-        booleanParam(defaultValue: false, description: 'Upload conda package despite tests being unstable or being on master.', name: 'UPLOAD_ANYWAY')
+        booleanParam(
+            defaultValue: false,
+            description: 'Upload conda package despite tests being unstable or being on master.',
+            name: 'FORCE_UPLOAD_PACKAGE'
+        )
     ),
     buildDiscarder(logRotator(numToKeepStr: '5')),
     disableConcurrentBuilds()
