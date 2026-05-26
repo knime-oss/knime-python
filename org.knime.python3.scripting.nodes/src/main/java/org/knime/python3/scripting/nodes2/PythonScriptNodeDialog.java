@@ -127,6 +127,17 @@ public final class PythonScriptNodeDialog implements NodeDialog {
         Supplier<Object> outputObjectSupplier = () -> PythonScriptingInputOutputModelUtils
             .getOutputObjects(workflowControl.getOutputPortTypes(), m_hasView);
 
+        // We grab this here instead of inside the settings supplier, because the node context gets disposed
+        // when the node is closed, which happens BEFORE the settings are saved.
+        final PythonScriptPortsConfiguration portsConfiguration =
+            PythonScriptPortsConfiguration.fromCurrentNodeContext();
+
+        // When a Python Environment Port is attached, the port forces the Python command at execute time
+        // (see PythonScriptNodeModel#execute). The frontend uses this flag to render the port-driven choice
+        // as the active selection and to disable the preference / Conda-flow-variable controls below;
+        // executableOptionsList is still supplied for stable initial data but is ignored by the UI in that case.
+        final boolean hasPythonEnvironmentPort = portsConfiguration.hasPythonEnvironmentPort();
+
         Supplier<Object> executableOptionsListSupplier = () -> {
             var executableOptions = ExecutableSelectionUtils.getExecutableOptions(workflowControl.getFlowObjectStack());
 
@@ -141,12 +152,8 @@ public final class PythonScriptNodeDialog implements NodeDialog {
             .addDataSupplier("flowVariables", flowVariableSupplier) //
             .addDataSupplier("outputObjects", outputObjectSupplier) //
             .addDataSupplier("hasPreview", () -> m_hasView) //
+            .addDataSupplier("hasPythonEnvironmentPort", () -> hasPythonEnvironmentPort) //
             .addDataSupplier("executableOptionsList", executableOptionsListSupplier);
-
-        // We grab this here instead of inside the settings supplier, because the node context gets disposed
-        // when the node is closed, which happens BEFORE the settings are saved.
-        final PythonScriptPortsConfiguration portsConfiguration =
-            PythonScriptPortsConfiguration.fromCurrentNodeContext();
 
         return new ScriptingNodeSettingsService( //
             () -> new PythonScriptNodeSettings(portsConfiguration), //

@@ -66,6 +66,16 @@ import org.knime.python3.scripting.nodes.prefs.Python3ScriptingPreferences;
 import org.knime.python3.scripting.nodes2.PythonScriptingService.ExecutableOption;
 import org.knime.python3.scripting.nodes2.PythonScriptingService.ExecutableOption.ExecutableOptionType;
 
+/**
+ * Builds and resolves the list of Python executable options that the node dialog presents to the user (preference page
+ * choice and Conda flow variables).
+ * <P>
+ * NOTE: This utility is irrelevant when a Python Environment Port is attached to the node. In that case the port
+ * supplies the {@code PythonCommand} at execute time (see {@link PythonScriptNodeModel#execute}) and the dialog's
+ * "executable selection" controls are disabled. Callers must check
+ * {@link PythonScriptPortsConfiguration#hasPythonEnvironmentPort()} and bypass this utility accordingly; nothing here
+ * is PEP-aware on purpose.
+ */
 final class ExecutableSelectionUtils {
 
     /** The id that is used to indicate that the preferences should be used */
