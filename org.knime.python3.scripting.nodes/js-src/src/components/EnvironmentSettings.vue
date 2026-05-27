@@ -25,8 +25,14 @@ const emit = defineEmits<{
 }>();
 
 const executableSelection = useExecutableSelectionStore();
-const selectedEnv: Ref<"default" | "conda"> = ref(
-  executableSelection.id === "" ? "default" : "conda",
+const hasPythonEnvironmentPort =
+  getPythonInitialData().hasPythonEnvironmentPort ?? false;
+const selectedEnv: Ref<"default" | "conda" | "port"> = ref(
+  hasPythonEnvironmentPort
+    ? "port"
+    : executableSelection.id === ""
+      ? "default"
+      : "conda",
 );
 const selectedExecutableOption = ref("");
 const dropDownOptions: Ref<
@@ -68,7 +74,14 @@ onMounted(() => {
     selectedExecutableOption.value = dropDownOptions.value[0].id;
   }
 
-  // Set the settings store to the initially selected flow variable
+  // Set the settings store to the initially selected flow variable.
+  // When a Python Environment Port is attached, the port forces the executable at
+  // runtime and the radio group is read-only — do NOT register or touch the setting
+  // here so the user's previously persisted choice is preserved if the port is later
+  // disconnected.
+  if (hasPythonEnvironmentPort) {
+    return;
+  }
   const executableSettingState = useExecutableSettingStore();
   if (executableSettingState.value === null) {
     const register = getSettingsService().registerSettings("model");
@@ -87,6 +100,11 @@ onMounted(() => {
 
 // Note that the Ok button will not trigger this function
 onUnmounted(() => {
+  // Mirror the onMounted guard: when the PEP port is attached the dialog is
+  // read-only, so unmount must not propagate any selection change either.
+  if (hasPythonEnvironmentPort) {
+    return;
+  }
   if (
     executableSelection.livePrefValue !== null && // if something is set
     executableSelection.id !== executableSelection.livePrefValue // and it differs from the old setting
@@ -112,6 +130,12 @@ onUnmounted(() => {
 });
 
 const updateLiveExecutableSelection = () => {
+  // When the PEP port is attached, the dialog is read-only and the persisted
+  // executable selection must remain untouched (the user's prior choice should
+  // reappear after the port is disconnected).
+  if (hasPythonEnvironmentPort) {
+    return;
+  }
   const newSelection =
     selectedEnv.value === "default"
       ? ""
@@ -192,17 +216,27 @@ watch(selectedNavItem, (newVal, oldVal) => {
         alignment="vertical"
         :possible-values="[
           {
+            id: 'port',
+            text: 'Python Environment managed via optional port (custom environment)',
+            helperText:
+              'The Python environment is provided by a connected Python Environment Port. ' +
+              'Connect a Python Environment Port to this node to use this option.',
+            disabled: !hasPythonEnvironmentPort,
+          },
+          {
             id: 'default',
-            text: 'Python environment selected in KNIME preferences',
+            text: 'Python environment selected in KNIME preferences (default environment)',
             helperText:
               'Choose this option for projects that do not require specific package versions or isolated environments, ' +
               'or if you want to use the same Python environment in all your workflows.',
+            disabled: hasPythonEnvironmentPort,
           },
           {
             id: 'conda',
-            text: 'Conda environment with Conda Environment Propagation Node',
+            text: 'Conda environment with Conda Environment Propagation Node (deprecated)',
             helperText:
               'Choose this option to use a dedicated and shareable Python environment for this node.',
+            disabled: hasPythonEnvironmentPort,
           },
         ]"
       />

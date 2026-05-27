@@ -24,6 +24,7 @@ export type PythonInitialData = GenericInitialData & {
   hasPreview: boolean;
   outputObjects: InputOutputModel[];
   executableOptionsList: ExecutableOption[];
+  hasPythonEnvironmentPort: boolean;
 };
 
 const executableSelection = useExecutableSelectionStore();

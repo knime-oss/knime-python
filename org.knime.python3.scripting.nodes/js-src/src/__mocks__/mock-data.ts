@@ -10,6 +10,7 @@ export const DEFAULT_INITIAL_SETTINGS: PythonScriptingNodeSettings = {
 
 export const DEFAULT_INITIAL_DATA: PythonInitialData = {
   hasPreview: true,
+  hasPythonEnvironmentPort: false,
   executableOptionsList: [],
   inputObjects: [
     {
