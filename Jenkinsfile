@@ -55,19 +55,20 @@ try {
         knimetools.defaultTychoBuild(updateSiteProject: 'org.knime.update.python')
     }
 
-    def parallelConfigs = [:]
-    for (env in WF_TESTS_PYTHON_ENVS) {
-        if (params[env]) {
-            // need to create a deep copy here, otherwise Jenkins will use
-            // the last selected option for everything
-            String environmentFile = new String(env)
-            parallelConfigs["${environmentFile}"] = {
-                runPython3MultiversionWorkflowTestConfig(environmentFile)
+    if (!params.SKIP_TESTS) {
+        def parallelConfigs = [:]
+        for (env in WF_TESTS_PYTHON_ENVS) {
+            if (params[env]) {
+                // need to create a deep copy here, otherwise Jenkins will use
+                // the last selected option for everything
+                String environmentFile = new String(env)
+                parallelConfigs["${environmentFile}"] = {
+                    runPython3MultiversionWorkflowTestConfig(environmentFile)
+                }
             }
         }
+        parallel(parallelConfigs)
     }
-
-    parallel(parallelConfigs)
 
     node('ubuntu22.04 && workflow-tests && java21') {
         stage('Clone') {
@@ -75,33 +76,35 @@ try {
             checkout scm
         }
 
-        for (pyEnv in PYTEST_PYTHON_ENVS) {
-            stage("Run pytest for ${pyEnv}") {
-                env.lastStage = env.STAGE_NAME
+        if (!params.SKIP_TESTS) {
+            for (pyEnv in PYTEST_PYTHON_ENVS) {
+                stage("Run pytest for ${pyEnv}") {
+                    env.lastStage = env.STAGE_NAME
 
-                String envPath = "${env.WORKSPACE}/pytest-envs/${pyEnv}"
-                String envYml = "${env.WORKSPACE}/pytest-envs/${pyEnv}.yml"
+                    String envPath = "${env.WORKSPACE}/pytest-envs/${pyEnv}"
+                    String envYml = "${env.WORKSPACE}/pytest-envs/${pyEnv}.yml"
 
-                sh(label: 'create conda env', script: """
-                    micromamba create -p ${envPath} -f ${envYml}
-                """)
+                    sh(label: 'create conda env', script: """
+                        micromamba create -p ${envPath} -f ${envYml}
+                    """)
 
-                sh(label: 'run pytest', script: """
-                    ${envPath}/bin/coverage run -m pytest --junit-xml=pytest_results.xml || true
+                    sh(label: 'run pytest', script: """
+                        ${envPath}/bin/coverage run -m pytest --junit-xml=pytest_results.xml || true
 
-                    # create a separate coverage.xml file for each module
-                    for d in org.knime.python3*/ ; do
-                        ${envPath}/bin/coverage xml -o "\${d}coverage-${pyEnv}.xml" --include "*\$d**/*.py" || true
+                        # create a separate coverage.xml file for each module
+                        for d in org.knime.python3*/ ; do
+                            ${envPath}/bin/coverage xml -o "\${d}coverage-${pyEnv}.xml" --include "*\$d**/*.py" || true
 
-                        # delete mention of module name in coverage.xml
-                        if [ -f "\${d}coverage-${pyEnv}.xml" ]; then
-                            sed -i "s|\$d||g" "\${d}coverage-${pyEnv}.xml"
-                        fi
-                    done
-                """)
+                            # delete mention of module name in coverage.xml
+                            if [ -f "\${d}coverage-${pyEnv}.xml" ]; then
+                                sed -i "s|\$d||g" "\${d}coverage-${pyEnv}.xml"
+                            fi
+                        done
+                    """)
 
-                junit 'pytest_results.xml'
-                stash(name: "${pyEnv}", includes: "**/coverage-${pyEnv}.xml")
+                    junit 'pytest_results.xml'
+                    stash(name: "${pyEnv}", includes: "**/coverage-${pyEnv}.xml")
+                }
             }
         }
 
