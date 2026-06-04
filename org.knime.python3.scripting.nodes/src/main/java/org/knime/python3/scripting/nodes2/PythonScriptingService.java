@@ -68,6 +68,7 @@ import org.knime.core.data.filestore.internal.NotInWorkflowWriteFileStoreHandler
 import org.knime.core.node.CanceledExecutionException;
 import org.knime.core.node.ExecutionMonitor;
 import org.knime.core.node.NodeLogger;
+import org.knime.core.node.port.PortObject;
 import org.knime.core.node.workflow.FlowObjectStack;
 import org.knime.core.node.workflow.NodeContext;
 import org.knime.core.util.ThreadUtils;
@@ -119,6 +120,22 @@ final class PythonScriptingService extends ScriptingService {
         m_view = Optional.empty();
         m_ports = PythonScriptPortsConfiguration.fromCurrentNodeContext();
         m_expectCancel = new AtomicBoolean(false);
+    }
+
+    /** @return PEP env's executable path if the port is attached and the env is installed; null otherwise. */
+    static String resolveInstalledPepExecutablePath(final PortObject[] inputData) {
+        try {
+            var envPort = PythonScriptPortsConfiguration.extractPythonEnvironmentPort(inputData);
+            if (envPort.isEnvironmentInstalled()) {
+                return envPort.getPythonCommand().getExecutablePath().toAbsolutePath().toString();
+            }
+        } catch (IllegalArgumentException ex) { // NOSONAR - no PEP in inputs yet (upstream not executed)
+            return null;
+        } catch (IOException ex) {
+            LOGGER.warn("Failed to resolve Python executable from environment port for LSP configuration.", ex);
+            return null;
+        }
+        return null;
     }
 
     private ExecutableOption getExecutableOption(final String id) {
@@ -391,14 +408,33 @@ final class PythonScriptingService extends ScriptingService {
          * @return the path to the Python executable. Only to be used for configuring the LSP server.
          */
         public String getLanguageServerConfig(final String executableSelection) {
-            var executableOption = getExecutableOption(executableSelection);
             String executablePath = null;
-            if (executableOption.type != ExecutableOptionType.MISSING_VAR) {
-                executablePath = ExecutableSelectionUtils.getPythonCommand(executableOption).getExecutablePath()
-                    .toAbsolutePath().toString();
+            if (m_ports.hasPythonEnvironmentPort()) {
+                executablePath = resolveInstalledPepExecutablePath(getWorkflowControl().getInputData());
+                if (executablePath == null) {
+                    // PEP is attached but the env is not yet installed (installation is lazy, on first script
+                    // execution). The LSP cannot resolve against an uninstalled env, so we fall back to the
+                    // preferences env for now. Tell the user how to make completions match the runtime env.
+                    addConsoleOutputEvent(new ConsoleText(
+                        "Code completions reflect the default Python environment "
+                            + "until the connected environment port is installed. Run any Python code in this node to "
+                            + "install it, then close and reopen the dialog so completions use the port environment.\n",
+                        false));
+                }
+            }
+            if (executablePath == null) {
+                var executableOption = getExecutableOption(executableSelection);
+                if (executableOption.type != ExecutableOptionType.MISSING_VAR) {
+                    executablePath = ExecutableSelectionUtils.getPythonCommand(executableOption).getExecutablePath()
+                        .toAbsolutePath().toString();
+                } else {
+                    LOGGER.info("The selected Python executable variable '" + executableOption.id + "' is missing. "
+                        + "The language server will not be able to provide code completions until this is resolved.");
+                }
             }
             var extraPaths = PythonScriptingSession.getExtraPythonPaths().stream() //
                 .map(Path::toAbsolutePath) //
+                .map(Path::normalize) //
                 .map(Path::toString) //
                 .toList();
             return PythonLanguageServer.getConfig(executablePath, extraPaths);
