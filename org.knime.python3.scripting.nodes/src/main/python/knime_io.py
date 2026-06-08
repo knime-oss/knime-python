@@ -48,16 +48,9 @@ import warnings
 import sys
 
 if "knime.scripting.io" in sys.modules:
-    try:
-        import sphinx
-
-        sphinx_build = hasattr(sphinx, "application")
-    except ImportError:
-        sphinx_build = False
-    if not sphinx_build:
-        raise ImportError(
-            "Cannot use knime_io and knime.scripting.io in the same Python script"
-        )
+    raise ImportError(
+        "Cannot use knime_io and knime.scripting.io in the same Python script"
+    )
 
 
 warnings.warn(
