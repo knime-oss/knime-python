@@ -643,8 +643,8 @@ class _BaseContext:
 
         Parameters
         ----------
-            identifier : str
-                The identifier of the credentials to retrieve.
+        identifier : str
+            The identifier of the credentials to retrieve.
 
         Returns
         -------
@@ -1477,12 +1477,12 @@ def input_table(name: str, description: str, optional: Optional[bool] = False):
 
     Parameters
     ----------
-        name : str
-            The name of the input port.
-        description : str
-            A description of the input port.
-        optional: bool
-            Whether the port is optional i.e. can be added by the user
+    name : str
+        The name of the input port.
+    description : str
+        A description of the input port.
+    optional: bool
+        Whether the port is optional i.e. can be added by the user
     """
     return lambda node_factory: _add_port(
         node_factory,
@@ -1499,14 +1499,14 @@ def input_port(
 
     Parameters
     ----------
-        name : str
-            The name of the input port.
-        description : str
-            A description of the input port.
-        port_type : PortType
-            The type of the input port.
-        optional: bool
-            Whether the port is optional i.e. can be added by the user
+    name : str
+        The name of the input port.
+    description : str
+        A description of the input port.
+    port_type : PortType
+        The type of the input port.
+    optional: bool
+        Whether the port is optional i.e. can be added by the user
     """
     return lambda node_factory: _add_port(
         node_factory,
@@ -1634,10 +1634,10 @@ def output_image(name: str, description: str):
 
     Parameters
     ----------
-        name : str
-            The name of the image output port
-        description : str
-            Description of the image output port
+    name : str
+        The name of the image output port
+    description : str
+        Description of the image output port
 
     Examples
     --------
@@ -1765,10 +1765,10 @@ def output_table_group(name: str, description: str):
 
     Parameters
     ----------
-        name : str
-            The name of the output port. Must be unique for all output port groups.
-        description : str
-            A description of the output port.
+    name : str
+        The name of the output port. Must be unique for all output port groups.
+    description : str
+        A description of the output port.
     """
     return lambda node_factory: _add_port(
         node_factory,
@@ -1807,10 +1807,10 @@ def output_image_group(name: str, description: str):
 
     Parameters
     ----------
-        name : str
-            The name of the image output port. Must be unique for all output port groups.
-        description : str
-            Description of the image output port
+    name : str
+        The name of the image output port. Must be unique for all output port groups.
+    description : str
+        Description of the image output port
 
     Examples
     --------

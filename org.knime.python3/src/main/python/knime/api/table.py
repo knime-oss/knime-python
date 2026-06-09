@@ -97,15 +97,15 @@ class _Tabular(ks._Columnar):
 
         Parameters
         ----------
-            column_slice : int, str, slice, list
-                A column index, a column name, a slice object, a list of column indices, or a list of column names.
-            row_slice : slice, optional
-                A slice object describing which rows to use.
+        column_slice : int, str, slice, list
+            A column index, a column name, a slice object, a list of column indices, or a list of column names.
+        row_slice : slice, optional
+            A slice object describing which rows to use.
 
         Returns
         -------
-            TabularView
-                A _TabularView representing a slice of the original Table.
+        TabularView
+            A _TabularView representing a slice of the original Table.
 
         Examples
         ---------

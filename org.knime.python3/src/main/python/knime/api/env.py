@@ -73,46 +73,46 @@ class ProxySettings:
 
     Attributes
     ----------
-        protocol_name : str or None
-            The lowercase protocol name.
-        host_name : str or None
-            The host name.
-        port_number : str or None
-            The port number.
-        exclude_hosts : str or None
-            List of hosts to exclude.
-        user_name : str or None
-            The username.
-        password : str or None
-            The password.
-        has_credentials : bool
-            True if both username and password are provided, False otherwise.
+    protocol_name : str or None
+        The lowercase protocol name.
+    host_name : str or None
+        The host name.
+    port_number : str or None
+        The port number.
+    exclude_hosts : str or None
+        List of hosts to exclude.
+    user_name : str or None
+        The username.
+    password : str or None
+        The password.
+    has_credentials : bool
+        True if both username and password are provided, False otherwise.
 
     Parameters
     ----------
-        protocol_name : str, optional
-            The name of the protocol. Default is None.
-        host_name : str, optional
-            The name of the host. Default is None.
-        port_number : str, optional
-            The port number. Default is None.
-        exclude_hosts : str, optional
-            List of hosts to exclude. Default is None.
-        user_name : str, optional
-            The username. Default is None.
-        password : str, optional
-            The password. Default is None.
+    protocol_name : str, optional
+        The name of the protocol. Default is None.
+    host_name : str, optional
+        The name of the host. Default is None.
+    port_number : str, optional
+        The port number. Default is None.
+    exclude_hosts : str, optional
+        List of hosts to exclude. Default is None.
+    user_name : str, optional
+        The username. Default is None.
+    password : str, optional
+        The password. Default is None.
 
     Methods
     -------
-        create_proxy_environment_key_value_pair()
-            Create the proxy environment variable strings.
-        set_as_environment_variable()
-            Set the proxy settings as environment variables.
-        from_string(proxy_string, exclude_hosts=None)
-            Parse the proxy settings from a string.
-        supported_proxy_protocols()
-            Return the supported proxy protocols for KNIME proxy settings in Python.
+    create_proxy_environment_key_value_pair()
+        Create the proxy environment variable strings.
+    set_as_environment_variable()
+        Set the proxy settings as environment variables.
+    from_string(proxy_string, exclude_hosts=None)
+        Parse the proxy settings from a string.
+    supported_proxy_protocols()
+        Return the supported proxy protocols for KNIME proxy settings in Python.
 
     """
 
