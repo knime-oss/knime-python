@@ -303,7 +303,7 @@ class LogicalType(KnimeType):
     type of the underlying logical type.
     """
 
-    def __init__(
+    def __init__(  # noqa: D417
         self,
         logical_type,
         storage_type: KnimeType,
@@ -995,7 +995,7 @@ class CredentialPortObjectSpec(PortObjectSpec):
         return {"data": self._xml_data}
 
     @classmethod
-    def deserialize(cls, data: dict, java_callback=None):
+    def deserialize(cls, data: dict, java_callback=None):  # noqa: D417
         """
         Deserialize the CredentialPortObjectSpec from the data.
 
@@ -1528,6 +1528,7 @@ class Schema(_Columnar, PortObjectSpec):
         names : List[str]
             A list of column names.
         metadata : List, optional
+            An optional list of per-column metadata, one entry per column.
 
         Returns
         -------

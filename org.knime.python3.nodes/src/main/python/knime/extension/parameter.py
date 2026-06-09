@@ -157,7 +157,7 @@ def _inject_parameters(
             )
 
 
-def validate_parameters(obj, parameters: dict, saved_version: str = None) -> None:
+def validate_parameters(obj, parameters: dict, saved_version: str = None) -> None:  # noqa: D417
     """
     Perform validation on the individual parameters.
 
@@ -711,6 +711,8 @@ class _BaseParameter(ABC):
             Optional validation function.
         since_version : Optional[str]
             The version at which this parameter was introduced. Can be omitted for the first version of a node.
+        is_advanced : bool
+            Whether the parameter is shown in the advanced settings of the dialog.
         """
         self._label = label
         self._default_value = default_value
@@ -1685,6 +1687,26 @@ class EnumParameter(_BaseMultiChoiceParameter):
         """
         Parameters
         ----------
+        label : str
+            The label of the parameter in the configuration dialog.
+        description : str
+            A description of the parameter, shown in the node description and dialog.
+        default_value : str, EnumParameterOptions, or callable
+            The default selected option: an enum member, its name, or a callable
+            that derives it from the dialog creation context.
+        enum : EnumParameterOptions
+            The EnumParameterOptions subclass defining the available options.
+        validator : function, optional
+            A function which validates the selected value and raises an exception
+            if it is invalid.
+        since_version : str, optional
+            The version at which this parameter was introduced. Can be omitted if
+            the parameter is part of the first version of the node.
+        is_advanced : bool
+            Whether the parameter is shown in the advanced settings of the dialog.
+        style : EnumParameter.Style, optional
+            Controls how the options are presented (radio buttons, value switch,
+            or dropdown).
         hidden_choices : Optional[Callable[[Optional[DialogCreationContext]], List[EnumParameterOptions]]]
             Optional callable that filters which enum members are hidden in the dialog.
             The callable receives a DialogCreationContext (or None) and must return a list
@@ -2004,8 +2026,14 @@ class _BaseColumnParameter(_BaseParameter):
             last table would have index 2.
         column_filter : function
             A function for prefiltering columns
+        default_value : object or Callable, optional
+            The column selected by default, or a callable deriving it from the dialog creation context.
         since_version : str, optional
             The version at which this parameter was introduced. Can be omitted if the parameter is part of the first version of the node.
+        is_advanced : bool
+            Whether the parameter is shown in the advanced settings of the dialog.
+        schema_provider : function, optional
+            A function that takes a DialogCreationContext and returns the Schema to filter columns from. Overrides the schema derived from ``port_index``.
         """
         super().__init__(
             label,
@@ -2090,6 +2118,11 @@ class ColumnParameter(_BaseColumnParameter):
             The version at which this parameter was introduced. Can be omitted if the parameter is part of the first version of the node.
         schema_provider: function, optional
             A function that takes a DialogCreationContext and extracts a Schema from it.
+        is_advanced : bool
+            Whether the parameter is shown in the advanced settings of the dialog.
+        default_value : str, optional
+            The column selected by default, or a callable deriving it from the
+            dialog creation context.
         """
         super().__init__(
             label,
@@ -2774,6 +2807,8 @@ class DateTimeParameter(_BaseParameter):
             The version at which this parameter was introduced. Can be omitted if the parameter is part of the first version of the node.
         is_advanced : bool
             Whether the parameter is advanced.
+        show_date : bool
+            Whether to show the date.
         show_time : bool
             Whether to show the time.
         show_seconds : bool

@@ -960,6 +960,9 @@ def _get_port_indices(
         The input port or port group.
     portmap : dict
         A dictionary mapping port names or types to indices in the specs list.
+    input_port_idx : int
+        Zero-based index of the input port among ports sharing the same name,
+        used to disambiguate ``"Input <name> # <idx>"`` entries in ``portmap``.
 
     Returns
     -------
@@ -1270,12 +1273,17 @@ class _PythonNodeProxy:
         """
         Post-processes the outputs of the configure method of a node.
 
-        Parameters:
-        java_config_context (JavaClass): The Java configuration context.
-        outputs (List): The outputs from the configure method of a node.
+        Parameters
+        ----------
+        java_config_context : JavaClass
+            The Java configuration context.
+        outputs : List
+            The outputs from the configure method of a node.
 
-        Returns:
-        List: A list of Python port object specifications for each output port.
+        Returns
+        -------
+        List
+            A list of Python port object specifications for each output port.
         """
         if outputs is None:
             # indicates that downstream nodes can't be configured, yet
@@ -1305,12 +1313,17 @@ class _PythonNodeProxy:
         """
         Post-processes the outputs of the execute method of a node.
 
-        Parameters:
-        java_exec_context (JavaClass): The Java execution context.
-        outputs (List): The outputs from the execute method of a node.
+        Parameters
+        ----------
+        java_exec_context : JavaClass
+            The Java execution context.
+        outputs : List
+            The outputs from the execute method of a node.
 
-        Returns:
-        List: A list of Python port objects for each output port.
+        Returns
+        -------
+        List
+            A list of Python port objects for each output port.
         """
         if outputs is None:
             outputs = []
@@ -1361,11 +1374,15 @@ class _PythonNodeProxy:
 
         Encapsulates the functionality shared between the post-processing of execute and configure outputs.
 
-        Parameters:
-        outputs (List or Tuple): The outputs to be post-processed.
+        Parameters
+        ----------
+        outputs : List or Tuple
+            The outputs to be post-processed.
 
-        Returns:
-        List: A list of outputs where each output is itself a list.
+        Returns
+        -------
+        List
+            A list of outputs where each output is itself a list.
         """
         if isinstance(outputs, list) and len(outputs) != len(self._node.output_ports):
             outputs = [outputs]  # Wrap in list if outputs represent a single port group
@@ -1440,7 +1457,7 @@ class _ToolExecutor:
         self._java_ctx = java_ctx
         self._type_registry = type_registry
 
-    def execute_tool(self, tool, parameters: dict, inputs: List, execution_hints: dict):
+    def execute_tool(self, tool, parameters: dict, inputs: List, execution_hints: dict):  # noqa: D417
         """
         Execute a KNIME workflow tool.
 
@@ -1508,7 +1525,7 @@ class _ToolExecutor:
             None,
         )
 
-    def execute_tool_in_combined_workflow(
+    def execute_tool_in_combined_workflow(  # noqa: D417
         self, tool, parameters: dict, input_ids: List, execution_hints: dict
     ):
         """

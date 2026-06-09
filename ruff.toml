@@ -1,1 +1,11 @@
 target-version = "py38"
+
+[lint]
+# Enforce only D417 for now (not ruff's default E/F set): every function
+# argument must be documented. With numpy-style docstrings this also catches
+# malformed (e.g. over-indented) `Parameters` sections, since the parser then
+# can't see the arguments. Run via `pixi run lint`.
+select = ["D417"]
+
+[lint.pydocstyle]
+convention = "numpy"

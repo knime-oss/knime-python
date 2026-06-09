@@ -303,7 +303,7 @@ class PortType:
     object_class: type
     spec_class: type
 
-    def is_super_type_of(self, port_type: "PortType") -> bool:
+    def is_super_type_of(self, port_type: "PortType") -> bool:  # noqa: D417
         """
         Returns True if this PortType is the same or a super-type of the provided PortType.
         One PortType is a supertype of another PortType if both its spec_class and object_class
@@ -407,7 +407,7 @@ class _KnimeNodeBackend(ABC):
 _backend: _KnimeNodeBackend = None
 
 
-def port_type(
+def port_type(  # noqa: D417
     name: str,
     object_class: Type[PortObject],
     spec_class: Type[PortObjectSpec],
@@ -1463,6 +1463,8 @@ def input_binary(
         A description of the input port.
     id: str
         A unique ID identifying the type of the Port. Only Ports with equal ID can be connected in KNIME.
+    optional: bool
+        Whether the port is optional i.e. can be left unconnected by the user.
     """
     return lambda node_factory: _add_port(
         node_factory,
@@ -1676,7 +1678,7 @@ def output_image(name: str, description: str):
     )
 
 
-def input_port_group(name: str, description: str, port_type: PortType):
+def input_port_group(name: str, description: str, port_type: PortType):  # noqa: D417
     """
     Use this decorator to add an input port group of the provided type to a node.
 

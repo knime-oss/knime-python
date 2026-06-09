@@ -463,6 +463,9 @@ class BatchOutputTable:
 
         Parameters
         ----------
+        generator : iterable
+            An iterable (e.g. a generator) yielding the batches to append to the
+            output table. Each batch must be a Table.
         row_ids : object
             See `BatchOutputTable.create`.
         """

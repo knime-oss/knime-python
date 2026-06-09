@@ -132,7 +132,7 @@ class EntryPoint:
         for ext in extensions:
             importlib.import_module(ext)
 
-    def registerPythonValueFactory(
+    def registerPythonValueFactory(  # noqa: D417
         self,
         python_module,
         python_value_factory_name,

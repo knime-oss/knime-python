@@ -618,7 +618,9 @@ class KnimePandasExtensionArray(pdext.ExtensionArray):
 
         Parameters
         ----------
-        inp : input list which is used as new data.
+        inp : list or np.ndarray
+            Input values used as the new data.
+
         Returns
         -------
         None
