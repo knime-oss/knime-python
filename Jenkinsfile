@@ -187,6 +187,7 @@ def runPython3MultiversionWorkflowTestConfig(String environmentFile) {
                         'knime-reporting',
                         'knime-reporting2',
                         'knime-cef',
+                        'knime-executor-browser-service',
                         'knime-hubclient-sdk',
                     ],
                     ius: [
