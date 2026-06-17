@@ -97,10 +97,11 @@ class _Tabular(ks._Columnar):
 
         Parameters
         ----------
-        column_slice : int, str, slice, list
-            A column index, a column name, a slice object, a list of column indices, or a list of column names.
-        row_slice : slice, optional
-            A slice object describing which rows to use.
+        slicing : slice, int, str, list, or tuple
+            Either a column selector — a column index, a column name, a slice
+            object, a list of column indices, or a list of column names — or a
+            ``(column_slice, row_slice)`` tuple, where ``row_slice`` is a slice
+            object describing which rows to use.
 
         Returns
         -------
