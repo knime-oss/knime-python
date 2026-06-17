@@ -28,8 +28,8 @@
   },
   "dependencies": {
     "@knime/components": "1.46.6",
-    "@knime/kds-components": "0.30.0",
-    "@knime/scripting-editor": "0.0.132",
+    "@knime/kds-components": "0.31.3",
+    "@knime/scripting-editor": "0.0.133",
     "@knime/styles": "1.15.1",
     "@knime/ui-extension-service": "2.8.1",
     "@vueuse/core": "13.8.0",
