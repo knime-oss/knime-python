@@ -282,7 +282,7 @@ describe("EnvironmentSettings", () => {
       ],
       [
         "knime-python-api",
-        "https://knime-python.readthedocs.io/en/stable/script-api.html",
+        "https://docs.knime.com/ap/latest/python-script-api/",
       ],
     ])(
       "configures external link via 'to' property for %s",

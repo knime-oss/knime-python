@@ -50,7 +50,7 @@ const menuItems: MenuItem[] = [
   {
     text: "KNIME Python Script API",
     icon: FileCogIcon,
-    href: "https://knime-python.readthedocs.io/en/stable/script-api.html",
+    href: "https://docs.knime.com/ap/latest/python-script-api/",
   } as MenuItem,
 ];
 

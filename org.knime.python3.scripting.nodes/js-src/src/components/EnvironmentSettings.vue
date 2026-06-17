@@ -187,7 +187,7 @@ const settingsNavItems: KdsNavigationItem[] = [
     label: "KNIME Python Script API",
     leadingIcon: "file-text",
     trailingIcon: "external-link",
-    to: "https://knime-python.readthedocs.io/en/stable/script-api.html",
+    to: "https://docs.knime.com/ap/latest/python-script-api/",
   },
 ];
 
