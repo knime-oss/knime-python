@@ -53,6 +53,7 @@ properties([
 try {
     node('java21 && ubuntu22.04 && workflow-tests') {
         knimetools.defaultTychoBuild(updateSiteProject: 'org.knime.update.python')
+        owasp.sendNodeJSSBOMs(readMavenPom(file: 'pom.xml').properties['revision'])
     }
 
     if (!params.SKIP_TESTS) {
@@ -141,8 +142,6 @@ try {
             echo "running sonar on ${configs}"
             workflowTests.runSonar(stashes: configs, withOutNode: true)
         }
-
-        owasp.sendNodeJSSBOMs(readMavenPom(file: 'pom.xml').properties['revision'])
     }
  } catch (ex) {
     currentBuild.result = 'FAILURE'
