@@ -96,6 +96,9 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
      */
     private /* final */ ClientServer m_clientServer;
 
+    /** Guards the check-then-act on {@link #m_clientServer} in {@link #close()} (AP-25960). */
+    private final Object m_closeLock = new Object();
+
     private final Process m_process;
 
     /**
@@ -326,12 +329,20 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
 
     @Override
     public void close() throws IOException {
-        if (m_clientServer != null) {
+        // close() may be called concurrently (e.g. execute-finish closes from a pool thread while
+        // reset/cleanup closes from the worker thread). Atomically claim and clear m_clientServer so
+        // that exactly one thread shuts it down; otherwise a non-atomic check-then-act on the field
+        // races and the loser invokes shutdown() on a null reference (NPE). See AP-25960.
+        final ClientServer clientServer;
+        synchronized (m_closeLock) {
+            clientServer = m_clientServer;
+            m_clientServer = null;
+            m_entryPoint = null;
+        }
+        if (clientServer != null) {
             LOGGER.infoWithFormat("Closing PythonGateway (PID=%s) from thread '%s'", m_pid,
                 Thread.currentThread().getName());
-            m_entryPoint = null;
-            m_clientServer.shutdown();
-            m_clientServer = null;
+            clientServer.shutdown();
         }
         if (m_pid != null) {
             try {
