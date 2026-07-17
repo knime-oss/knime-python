@@ -133,6 +133,13 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
     private volatile String m_terminationReason;
 
     /**
+     * Set at the beginning of {@link #close()} to distinguish an expected exit from an unexpected process death.
+     */
+    private volatile boolean m_closing;
+
+    private final long m_creationTime = System.currentTimeMillis();
+
+    /**
      * Creates a {@link PythonGateway} to a new Python process.
      *
      * @param <T> the type of {@link PythonEntryPoint}
@@ -184,6 +191,14 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
 
             pb.environment().put("PYTHONPATH", pythonPath.getPythonPath());
             m_process = pb.start();
+            final var commandLine = String.join(" ", pb.command());
+            m_process.onExit().thenAccept(p -> {
+                if (!m_closing) {
+                    LOGGER.errorWithFormat(
+                        "Python process died unexpectedly: pid=%d, exitCode=%d, uptimeMs=%d, command=%s", p.pid(),
+                        p.exitValue(), System.currentTimeMillis() - m_creationTime, commandLine);
+                }
+            });
             m_stdOutput = new UncloseableInputStream(m_process.getInputStream());
             m_stdError = new UncloseableInputStream(new BufferedInputStream(m_process.getErrorStream()));
 
@@ -206,6 +221,8 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
                 final var casted = (T)m_clientServer.getPythonServerEntryPoint(new Class[]{entryPointClass});
                 m_entryPoint = casted;
                 m_pid = waitForConnection(m_entryPoint, m_process, m_clientServer.getJavaServer());
+                LOGGER.debugWithFormat("Python process started: pid=%d, startupDurationMs=%d, command=%s", m_pid,
+                    System.currentTimeMillis() - m_creationTime, commandLine);
 
                 m_entryPoint.registerExtensions(extensions.stream() //
                     .map(PythonExtension::getPythonModule) //
@@ -268,10 +285,7 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
             try {
                 // wait for a brief moment since the callback does not seem to guarantee that Py4J is fully initialized
                 Thread.sleep(10);
-                final int pid = entryPoint.getPid(); // NOSONAR Fails if not yet connected.
-                LOGGER.debug("Connected to Python process with PID: " + pid + " after ms: "
-                    + (System.currentTimeMillis() - start)); // TODO: remove once in production!
-                return pid;
+                return entryPoint.getPid(); // NOSONAR Fails if not yet connected.
                 //NOSONAR: Expected control flow as the Python process may not be connected yet
             } catch (final Py4JException ex) {//NOSONAR
                 // try again
@@ -329,6 +343,8 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
 
     @Override
     public void close() throws IOException {
+        // Mark closing first so the process.onExit() handler treats the shutdown as expected (not a crash).
+        m_closing = true;
         // close() may be called concurrently (e.g. execute-finish closes from a pool thread while
         // reset/cleanup closes from the worker thread). Atomically claim and clear m_clientServer so
         // that exactly one thread shuts it down; otherwise a non-atomic check-then-act on the field
@@ -340,8 +356,8 @@ public final class DefaultPythonGateway<T extends PythonEntryPoint> implements P
             m_entryPoint = null;
         }
         if (clientServer != null) {
-            LOGGER.infoWithFormat("Closing PythonGateway (PID=%s) from thread '%s'", m_pid,
-                Thread.currentThread().getName());
+            LOGGER.debugWithFormat("Python process stopped: pid=%s, uptimeMs=%d, reason=closed", m_pid,
+                System.currentTimeMillis() - m_creationTime);
             clientServer.shutdown();
         }
         if (m_pid != null) {

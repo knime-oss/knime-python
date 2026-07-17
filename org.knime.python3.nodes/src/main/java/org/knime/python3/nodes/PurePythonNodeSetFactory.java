@@ -170,12 +170,15 @@ public final class PurePythonNodeSetFactory extends ExtensionNodeSetFactory {
         }
 
         PythonGateway<KnimeNodeBackend> getGatewayByPid(final int pid) {
-            return m_gatewayCache.get(pid);
+            final var gateway = m_gatewayCache.get(pid);
+            LOGGER.debugWithFormat("Python gateway cache lookup: pid=%d, found=%b", pid, gateway != null);
+            return gateway;
         }
 
         @SuppressWarnings("resource")
         void retainGatewayWithPid(final PythonGateway<KnimeNodeBackend> gateway, final int pid) {
             m_gatewayCache.put(pid, gateway);
+            LOGGER.debugWithFormat("Python gateway retained in cache: pid=%d", pid);
         }
 
         @SuppressWarnings("resource")
@@ -190,6 +193,7 @@ public final class PurePythonNodeSetFactory extends ExtensionNodeSetFactory {
 
             if (pid != null) {
                 m_gatewayCache.remove(pid);
+                LOGGER.debugWithFormat("Python gateway released from cache: pid=%d", pid);
             }
         }
 
