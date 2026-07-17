@@ -48,6 +48,7 @@
  */
 package org.knime.python3.arrow;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -146,9 +147,11 @@ final class DomainCalculator extends AbstractAsyncBatchProcessor {
      * @param colIndex the columnIndex
      * @return the resulting domain, if present, otherwise null
      * @throws InterruptedException
+     * @throws IOException if processing any batch failed
      */
-    public final DataColumnDomain getDomain(final int colIndex) throws InterruptedException {
+    public final DataColumnDomain getDomain(final int colIndex) throws InterruptedException, IOException {
         waitForTermination();
+        throwIfInvalid();
         return getDomainDontWait(colIndex);
     }
 
@@ -158,9 +161,11 @@ final class DomainCalculator extends AbstractAsyncBatchProcessor {
      * @param colIndex the columnIndex
      * @return the resulting metadata
      * @throws InterruptedException
+     * @throws IOException if processing any batch failed
      */
-    public final DataColumnMetaData[] getMetadata(final int colIndex) throws InterruptedException {
+    public final DataColumnMetaData[] getMetadata(final int colIndex) throws InterruptedException, IOException {
         waitForTermination();
+        throwIfInvalid();
         return getMetadataDontWait(colIndex);
     }
 
@@ -169,9 +174,11 @@ final class DomainCalculator extends AbstractAsyncBatchProcessor {
      *
      * @return the resulting domain and metadata for the complete table
      * @throws InterruptedException
+     * @throws IOException if processing any batch failed
      */
-    public final TableDomainAndMetadata getTableDomainAndMetadata() throws InterruptedException {
+    public final TableDomainAndMetadata getTableDomainAndMetadata() throws InterruptedException, IOException {
         waitForTermination();
+        throwIfInvalid();
         if (m_domainCalculators == null) {
             lazyInit();
         }

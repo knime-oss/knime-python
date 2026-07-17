@@ -132,11 +132,8 @@ abstract class AbstractAsyncBatchProcessor implements AutoCloseable {
      * @throws IOException if checking the batch failed
      */
     public final synchronized void processNextBatch() throws IOException {
-        final IOException invalidCause = m_invalidCause.get();
-        if (invalidCause != null) {
-            // Already invalid we do not need to check anymore
-            throw invalidCause;
-        }
+        // Already invalid we do not need to check anymore
+        throwIfInvalid();
         m_countUpDownLatch.countUp();
         m_threadPool.execute(this::asyncProcessNextBatch);
     }
@@ -167,6 +164,20 @@ abstract class AbstractAsyncBatchProcessor implements AutoCloseable {
                 readBatch.release();
             }
             m_countUpDownLatch.countDown();
+        }
+    }
+
+    /**
+     * Throws the exception that occurred during asynchronous batch processing if there was one. Must be called by
+     * subclasses before returning results to make sure that failures in the last batch are not swallowed (see
+     * AP-25595).
+     *
+     * @throws IOException if processing any batch failed
+     */
+    protected final void throwIfInvalid() throws IOException {
+        final IOException invalidCause = m_invalidCause.get();
+        if (invalidCause != null) {
+            throw invalidCause;
         }
     }
 

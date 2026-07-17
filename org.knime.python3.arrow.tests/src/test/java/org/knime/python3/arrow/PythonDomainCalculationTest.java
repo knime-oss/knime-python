@@ -50,8 +50,10 @@ package org.knime.python3.arrow;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.stream.Collectors;
 
@@ -195,6 +197,27 @@ public class PythonDomainCalculationTest {
                 expected.add("str4");
                 assertEquals(expected, values);
             }
+        }
+    }
+
+    /**
+     * Test that an exception that happens while processing the last batch is thrown by the result getters instead of
+     * being swallowed (AP-25595).
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testExceptionInLastBatchIsNotSwallowed() throws Exception {
+        try (final var domainCalculator = DomainCalculator.fromSequentialReadable(() -> {
+            throw new IllegalStateException("Batch processing failed");
+        }, () -> null)) {
+            // The batch is processed asynchronously and fails - there is no next batch that could report the failure
+            domainCalculator.processNextBatch();
+
+            final var exception = assertThrows(IOException.class, domainCalculator::getTableDomainAndMetadata);
+            assertTrue(exception.getCause() instanceof IllegalStateException);
+            final var exceptionFromGetDomain = assertThrows(IOException.class, () -> domainCalculator.getDomain(1));
+            assertEquals(exception, exceptionFromGetDomain);
         }
     }
 }

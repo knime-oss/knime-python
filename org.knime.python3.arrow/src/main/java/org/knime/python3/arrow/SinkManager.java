@@ -138,7 +138,8 @@ public final class SinkManager implements AutoCloseable {
     }
 
     @SuppressWarnings("resource") // All domainCalculators are closed at #close
-    private TableDomainAndMetadata getDomain(final DefaultPythonArrowDataSink sink) throws InterruptedException {
+    private TableDomainAndMetadata getDomain(final DefaultPythonArrowDataSink sink)
+        throws InterruptedException, IOException {
         final var domainCalc = m_domainCalculators.get(sink);
         return domainCalc.getTableDomainAndMetadata();
     }
