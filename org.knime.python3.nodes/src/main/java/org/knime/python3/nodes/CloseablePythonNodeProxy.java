@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -75,6 +76,7 @@ import org.knime.core.data.filestore.internal.IWriteFileStoreHandler;
 import org.knime.core.data.filestore.internal.NotInWorkflowWriteFileStoreHandler;
 import org.knime.core.node.CanceledExecutionException;
 import org.knime.core.node.ExecutionContext;
+import org.knime.core.node.ExecutionMonitor;
 import org.knime.core.node.InvalidSettingsException;
 import org.knime.core.node.KNIMEConstants;
 import org.knime.core.node.Node;
@@ -127,6 +129,7 @@ import org.knime.python3.utils.FlowVariableUtils;
 import org.knime.python3.views.PythonNodeViewSink;
 import org.knime.python3.views.PythonNodeViewStoragePath;
 
+import com.google.common.base.Throwables;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 
 /**
@@ -586,7 +589,12 @@ final class CloseablePythonNodeProxy
             m_closeableGateway.retainGateway();
         }
 
-        final var pythonOutputs = m_proxy.execute(pythonInputs, pythonExecContext);
+        // The py4j execute() call blocks the calling thread in a plain-socket read (BufferedReader#readLine) until
+        // Python returns. That read cannot be broken by Thread#interrupt() and checkCanceled() is never polled while
+        // we are blocked, so a canceled node would hang forever (EX-160). We therefore run the call on a separate
+        // thread and poll for cancellation here, preferring the cooperative is_canceled() path and only killing the
+        // Python process as a last resort. See #executeCancelable.
+        final List<PythonPortObject> pythonOutputs = executeCancelable(pythonInputs, pythonExecContext, progressMonitor);
 
         failure.throwIfFailure();
 
@@ -598,6 +606,52 @@ final class CloseablePythonNodeProxy
             PythonPortTypeRegistry.convertPortObjectsFromPython(pythonOutputs.stream(), pythonToKnimeConversionContext);
 
         return executionResult;
+    }
+
+    /**
+     * Runs the (blocking) py4j {@code execute} call on a separate thread while polling for cancellation on the calling
+     * thread. A well-behaved Python node is handed an {@code is_canceled()} callback and stops on its own when
+     * cancellation is requested - in that case it returns normally (the "Canceled" failure is then raised by
+     * {@code failure.throwIfFailure()}) and no process is killed, so a connection gateway can still be reused. Only if
+     * the node does not return within {@link CancelableExecution#CANCEL_GRACE_PERIOD_MS} after cancellation was
+     * requested - e.g. because it is stuck in an uninterruptible/blocking call, the EX-160 case - do we forcibly tear
+     * the gateway down (killing
+     * the Python process) to unblock the orphaned read.
+     */
+    private List<PythonPortObject> executeCancelable(final PythonPortObject[] pythonInputs,
+        final PythonNodeModelProxy.PythonExecutionContext pythonExecContext, final ExecutionMonitor progressMonitor)
+        throws Exception { // NOSONAR forwards whatever the Python execute call throws
+        final Future<List<PythonPortObject>> future =
+            m_executorService.submit(() -> m_proxy.execute(pythonInputs, pythonExecContext));
+        try {
+            return CancelableExecution.runCancelable(future, progressMonitor::checkCanceled,
+                this::cancelExecution, CancelableExecution.CANCEL_POLL_INTERVAL_MS,
+                CancelableExecution.CANCEL_GRACE_PERIOD_MS);
+        } catch (final ExecutionException ex) {
+            Throwables.throwIfUnchecked(ex.getCause());
+            // The proxy's execute() declares no checked exceptions, so the cause is always unchecked; the
+            // wrapper is only rethrown to satisfy the compiler.
+            throw ex;
+        }
+    }
+
+    /**
+     * Aborts a canceled execution as a last resort. The {@link PythonNodeModelProxy#execute} call blocks in a socket
+     * read that {@link Thread#interrupt()} cannot break, so we forcibly close the gateway - regardless of the
+     * leave-open flag configured for connection nodes above - which shuts down py4j and kills the Python process,
+     * thereby unblocking the orphaned read. See EX-160.
+     * <p>
+     * Known edge: if the node is a connection SOURCE, its gateway was already retained in the extension's gateway
+     * cache (see {@code retainGateway()} in {@code #execute}), so killing it leaves a dead gateway in the cache until
+     * the node is reset/disposed. That is acceptable - the canceled node is reset anyway, and downstream nodes cannot
+     * execute against the dead connection.
+     */
+    private void cancelExecution() {
+        try {
+            m_closeableGateway.getGateway().close();
+        } catch (final Exception ex) { // NOSONAR best-effort teardown of a canceled execution
+            LOGGER.warn("Failed to close the Python gateway after cancellation.", ex);
+        }
     }
 
     /**
