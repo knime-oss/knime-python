@@ -146,10 +146,10 @@ final class DomainCalculator extends AbstractAsyncBatchProcessor {
      *
      * @param colIndex the columnIndex
      * @return the resulting domain, if present, otherwise null
-     * @throws InterruptedException
+     * @throws InterruptedException if the calling thread is interrupted while waiting for batch processing to finish
      * @throws IOException if processing any batch failed
      */
-    public final DataColumnDomain getDomain(final int colIndex) throws InterruptedException, IOException {
+    public DataColumnDomain getDomain(final int colIndex) throws InterruptedException, IOException {
         waitForTermination();
         throwIfInvalid();
         return getDomainDontWait(colIndex);
@@ -160,10 +160,10 @@ final class DomainCalculator extends AbstractAsyncBatchProcessor {
      *
      * @param colIndex the columnIndex
      * @return the resulting metadata
-     * @throws InterruptedException
+     * @throws InterruptedException if the calling thread is interrupted while waiting for batch processing to finish
      * @throws IOException if processing any batch failed
      */
-    public final DataColumnMetaData[] getMetadata(final int colIndex) throws InterruptedException, IOException {
+    public DataColumnMetaData[] getMetadata(final int colIndex) throws InterruptedException, IOException {
         waitForTermination();
         throwIfInvalid();
         return getMetadataDontWait(colIndex);
@@ -173,10 +173,10 @@ final class DomainCalculator extends AbstractAsyncBatchProcessor {
      * Get the combined results as a {@link TableDomainAndMetadata} object.
      *
      * @return the resulting domain and metadata for the complete table
-     * @throws InterruptedException
+     * @throws InterruptedException if the calling thread is interrupted while waiting for batch processing to finish
      * @throws IOException if processing any batch failed
      */
-    public final TableDomainAndMetadata getTableDomainAndMetadata() throws InterruptedException, IOException {
+    public TableDomainAndMetadata getTableDomainAndMetadata() throws InterruptedException, IOException {
         waitForTermination();
         throwIfInvalid();
         if (m_domainCalculators == null) {

@@ -214,10 +214,13 @@ public class PythonDomainCalculationTest {
             // The batch is processed asynchronously and fails - there is no next batch that could report the failure
             domainCalculator.processNextBatch();
 
-            final var exception = assertThrows(IOException.class, domainCalculator::getTableDomainAndMetadata);
-            assertTrue(exception.getCause() instanceof IllegalStateException);
-            final var exceptionFromGetDomain = assertThrows(IOException.class, () -> domainCalculator.getDomain(1));
-            assertEquals(exception, exceptionFromGetDomain);
+            final var exception = assertThrows("getTableDomainAndMetadata should rethrow the batch-processing failure",
+                IOException.class, domainCalculator::getTableDomainAndMetadata);
+            assertTrue("cause should be the original IllegalStateException",
+                exception.getCause() instanceof IllegalStateException);
+            final var exceptionFromGetDomain = assertThrows("getDomain should rethrow the batch-processing failure",
+                IOException.class, () -> domainCalculator.getDomain(1));
+            assertEquals("all getters should report the same stored exception", exception, exceptionFromGetDomain);
         }
     }
 }
