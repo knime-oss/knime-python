@@ -129,7 +129,6 @@ import org.knime.python3.utils.FlowVariableUtils;
 import org.knime.python3.views.PythonNodeViewSink;
 import org.knime.python3.views.PythonNodeViewStoragePath;
 
-import com.google.common.base.Throwables;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 
 /**
@@ -628,9 +627,15 @@ final class CloseablePythonNodeProxy
                 this::cancelExecution, CancelableExecution.CANCEL_POLL_INTERVAL_MS,
                 CancelableExecution.CANCEL_GRACE_PERIOD_MS);
         } catch (final ExecutionException ex) {
-            Throwables.throwIfUnchecked(ex.getCause());
             // The proxy's execute() declares no checked exceptions, so the cause is always unchecked; the
             // wrapper is only rethrown to satisfy the compiler.
+            final var cause = ex.getCause();
+            if (cause instanceof RuntimeException runtimeCause) {
+                throw runtimeCause;
+            }
+            if (cause instanceof Error errorCause) {
+                throw errorCause;
+            }
             throw ex;
         }
     }
