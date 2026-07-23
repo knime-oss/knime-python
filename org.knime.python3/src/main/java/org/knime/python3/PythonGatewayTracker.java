@@ -49,7 +49,6 @@
 package org.knime.python3;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -171,44 +170,23 @@ public final class PythonGatewayTracker implements PythonGatewayCreationGateList
         }
     }
 
-    private static final class TrackedPythonGateway<E extends PythonEntryPoint> implements PythonGateway<E> {
-        private final PythonGateway<E> m_delegate;
+    private static final class TrackedPythonGateway<E extends PythonEntryPoint> extends ForwardingPythonGateway<E> {
 
         private final PythonGatewayTracker m_tracker;
 
         public TrackedPythonGateway(final PythonGateway<E> delegate, final PythonGatewayTracker tracker) {
-            m_delegate = delegate;
+            super(delegate);
             m_tracker = tracker;
             m_tracker.add(this); //NOSONAR object construction is finished at this point
         }
 
         @Override
-        public E getEntryPoint() {
-            return m_delegate.getEntryPoint();
-        }
-
-        @Override
-        public InputStream getStandardOutputStream() {
-            return m_delegate.getStandardOutputStream();
-        }
-
-        @Override
-        public InputStream getStandardErrorStream() {
-            return m_delegate.getStandardErrorStream();
-        }
-
-        @Override
         public void close() throws IOException {
             try {
-                m_delegate.close();
+                super.close();
             } finally {
                 m_tracker.remove(this);
             }
-        }
-
-        @Override
-        public String getTerminationReason() {
-            return m_delegate.getTerminationReason();
         }
     }
 

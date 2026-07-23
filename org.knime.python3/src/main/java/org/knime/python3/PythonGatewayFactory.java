@@ -118,6 +118,8 @@ public interface PythonGatewayFactory {
 
         private final List<EntryPointCustomizer<E>> m_entryPointCustomizers;
 
+        private final GatewayThrottling m_throttling;
+
         private PythonGatewayDescription(final Builder<E> builder) {
             m_launcherPath = builder.m_launcherPath;
             m_command = builder.m_pythonCommand;
@@ -125,6 +127,7 @@ public interface PythonGatewayFactory {
             m_pythonPath = builder.m_pythonPath.build();
             m_pythonExtensions = List.copyOf(builder.m_pythonExtensions);
             m_entryPointCustomizers = List.copyOf(builder.m_entryPointCustomizers);
+            m_throttling = builder.m_throttling;
         }
 
         Path getLauncherPath() {
@@ -151,6 +154,16 @@ public interface PythonGatewayFactory {
             return m_entryPointCustomizers;
         }
 
+        /**
+         * @return whether the gateway checkout is subject to the {@link PythonExecutionThrottle}
+         * @since 5.13
+         */
+        public GatewayThrottling getThrottling() {
+            return m_throttling;
+        }
+
+        // NB: The throttling is intentionally excluded from hashCode and equals. Descriptions are used as keys for
+        // pre-warmed gateways, and an idling gateway can serve throttled and unthrottled requests alike.
         @Override
         public int hashCode() {
             return Objects.hash(//
@@ -214,6 +227,8 @@ public interface PythonGatewayFactory {
 
             private final List<EntryPointCustomizer<E>> m_entryPointCustomizers = new ArrayList<>();
 
+            private GatewayThrottling m_throttling = GatewayThrottling.UNTHROTTLED;
+
             private Builder(final ExternalProcessProvider pythonCommand, final Path launcherPath,
                 final Class<E> entryPointClass) {
                 m_launcherPath = launcherPath;
@@ -253,6 +268,19 @@ public interface PythonGatewayFactory {
              */
             public Builder<E> addToPythonPath(final Path path) {
                 m_pythonPath.add(path);
+                return this;
+            }
+
+            /**
+             * Sets whether the gateway checkout is subject to the {@link PythonExecutionThrottle}. Defaults to
+             * {@link GatewayThrottling#UNTHROTTLED}.
+             *
+             * @param throttling the throttling behavior
+             * @return this builder
+             * @since 5.13
+             */
+            public Builder<E> withThrottling(final GatewayThrottling throttling) {
+                m_throttling = throttling;
                 return this;
             }
 

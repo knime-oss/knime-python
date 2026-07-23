@@ -87,6 +87,7 @@ import org.knime.core.node.workflow.VariableTypeRegistry;
 import org.knime.core.util.asynclose.AsynchronousCloseableTracker;
 import org.knime.core.webui.node.dialog.scripting.ScriptingService.ConsoleText;
 import org.knime.externalprocessprovider.ExternalProcessProvider;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.PythonProcessTerminatedException;
 import org.knime.python3.scripting.nodes2.ConsoleOutputUtils.ConsoleOutputStorage;
 import org.knime.python3.scripting.nodes2.PythonScriptingSession.ExecutionInfo;
@@ -201,7 +202,8 @@ public final class PythonScriptNodeModel extends NodeModel {
 
         final var consoleConsumer = ConsoleOutputUtils.createConsoleConsumer();
         try (final var session =
-            new PythonScriptingSession(pythonCommand, consoleConsumer, new ModelFileStoreHandlerSupplier())) {
+            new PythonScriptingSession(pythonCommand, consoleConsumer, new ModelFileStoreHandlerSupplier(),
+                GatewayThrottling.THROTTLED)) {
 
             remainingProgress.setProgress(0.0, "Setting up inputs");
             session.setupIO(inObjects, getAvailableFlowVariables(KNOWN_FLOW_VARIABLE_TYPES).values(),

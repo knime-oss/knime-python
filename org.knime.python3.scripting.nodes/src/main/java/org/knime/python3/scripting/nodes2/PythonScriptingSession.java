@@ -87,6 +87,7 @@ import org.knime.core.util.pathresolve.ResolverUtil;
 import org.knime.core.webui.node.dialog.scripting.ScriptingService.ConsoleText;
 import org.knime.externalprocessprovider.ExternalProcessProvider;
 import org.knime.python3.Activator;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.Python3SourceDirectory;
 import org.knime.python3.PythonEntryPointUtils;
 import org.knime.python3.PythonFileStoreUtils;
@@ -156,10 +157,11 @@ final class PythonScriptingSession implements AsynchronousCloseable<IOException>
     private int m_numOutObjects;
 
     PythonScriptingSession(final ExternalProcessProvider pythonCommand, final Consumer<ConsoleText> consoleTextConsumer,
-        final FileStoreHandlerSupplier fileStoreHandlerSupplier) throws IOException, InterruptedException {
+        final FileStoreHandlerSupplier fileStoreHandlerSupplier, final GatewayThrottling throttling)
+        throws IOException, InterruptedException {
         m_consoleTextConsumer = consoleTextConsumer;
         m_fileStoreHandlerSupplier = fileStoreHandlerSupplier;
-        m_gateway = createGateway(pythonCommand);
+        m_gateway = createGateway(pythonCommand, throttling);
         m_entryPoint = m_gateway.getEntryPoint();
         LOGGER.infoWithFormat("PythonScriptingSession created gateway (hash=%s) on thread '%s'",
             Integer.toHexString(System.identityHashCode(m_gateway)), Thread.currentThread().getName());
@@ -420,14 +422,15 @@ final class PythonScriptingSession implements AsynchronousCloseable<IOException>
         }
     }
 
-    private static PythonGateway<PythonScriptingEntryPoint> createGateway(final ExternalProcessProvider pythonCommand)
-        throws IOException, InterruptedException {
+    private static PythonGateway<PythonScriptingEntryPoint> createGateway(final ExternalProcessProvider pythonCommand,
+        final GatewayThrottling throttling) throws IOException, InterruptedException {
         if (pythonCommand.getExecutablePath().startsWith(CondaEnvironmentIdentifier.NOT_EXECUTED_PATH_PLACEHOLDER)) {
             throw new IOException(CondaEnvironmentIdentifier.NOT_EXECUTED_PATH_PLACEHOLDER);
         }
 
-        final var gatewayDescriptionBuilder =
-            PythonGatewayDescription.builder(pythonCommand, LAUNCHER.toAbsolutePath(), PythonScriptingEntryPoint.class);
+        final var gatewayDescriptionBuilder = PythonGatewayDescription
+            .builder(pythonCommand, LAUNCHER.toAbsolutePath(), PythonScriptingEntryPoint.class)
+            .withThrottling(throttling);
 
         gatewayDescriptionBuilder.withPreloaded(PythonArrowExtension.INSTANCE);
         gatewayDescriptionBuilder.withPreloaded(PythonViewsExtension.INSTANCE);

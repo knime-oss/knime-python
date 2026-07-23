@@ -57,6 +57,7 @@ import org.knime.externalprocessprovider.ExternalProcessProvider;
 import org.knime.python3.Activator;
 import org.knime.python3.BundledPythonCommand;
 import org.knime.python3.FreshPythonGatewayFactory;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.Python3SourceDirectory;
 import org.knime.python3.PythonEntryPointUtils;
 import org.knime.python3.PythonGateway;
@@ -110,15 +111,30 @@ public final class PythonNodeGatewayFactory {
     }
 
     /**
-     * Creates a {@link PythonGateway} with the {@link KnimeNodeBackend} entry point.
+     * Creates a {@link PythonGateway} with the {@link KnimeNodeBackend} entry point,
+     * {@link GatewayThrottling#UNTHROTTLED unthrottled}.
      *
      * @return a {@link PythonGateway} for the provided extension
      * @throws IOException if creation fails due to I/O problems
      * @throws InterruptedException if the creation is interrupted
      */
     public PythonGateway<KnimeNodeBackend> create() throws IOException, InterruptedException {
+        return create(GatewayThrottling.UNTHROTTLED);
+    }
+
+    /**
+     * Creates a {@link PythonGateway} with the {@link KnimeNodeBackend} entry point.
+     *
+     * @param throttling whether the gateway checkout is subject to the Python execution throttle
+     * @return a {@link PythonGateway} for the provided extension
+     * @throws IOException if creation fails due to I/O problems
+     * @throws InterruptedException if the creation is interrupted
+     */
+    public PythonGateway<KnimeNodeBackend> create(final GatewayThrottling throttling)
+        throws IOException, InterruptedException {
         var command = createCommand(m_extensionId, m_environmentName);
         var gatewayDescriptionBuilder = PythonGatewayDescription.builder(command, LAUNCHER, KnimeNodeBackend.class)//
+            .withThrottling(throttling)//
             .addToPythonPath(Python3SourceDirectory.getPath())//
             .addToPythonPath(Python3ArrowSourceDirectory.getPath()) //
             .addToPythonPath(Python3ViewsSourceDirectory.getPath())//

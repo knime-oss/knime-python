@@ -50,6 +50,7 @@ package org.knime.python3.nodes;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,11 +61,13 @@ import java.util.stream.Stream;
 import org.knime.core.node.InvalidSettingsException;
 import org.knime.core.node.NodeLogger;
 import org.knime.core.node.extension.CategoryExtension;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.PythonGateway;
 import org.knime.python3.nodes.PythonExtensionRegistry.PythonExtensionEntry;
 import org.knime.python3.nodes.extension.ExtensionNode;
 import org.knime.python3.nodes.extension.ExtensionNodeSetFactory;
 import org.knime.python3.nodes.extension.KnimeExtension;
+import org.knime.python3.nodes.ports.PythonTransientConnectionPortObject;
 import org.knime.python3.nodes.proxy.NodeProxyProvider;
 import org.knime.python3.nodes.proxy.PythonNodeProxy;
 import org.osgi.framework.Version;
@@ -163,6 +166,21 @@ public final class PurePythonNodeSetFactory extends ExtensionNodeSetFactory {
 
         PythonGateway<KnimeNodeBackend> createGateway() throws IOException, InterruptedException {
             return m_extension.createGateway();
+        }
+
+        PythonGateway<KnimeNodeBackend> createGateway(final GatewayThrottling throttling)
+            throws IOException, InterruptedException {
+            return m_extension.createGateway(throttling);
+        }
+
+        /**
+         * @param nodeId the id of the node
+         * @return whether the node declares a transient connection output port, i.e. its gateway is kept alive after
+         *         the execution finishes
+         */
+        boolean keepsGatewayOpenAfterExecution(final String nodeId) {
+            return Arrays.stream(m_extension.getNode(nodeId).getOutputPortTypes()) //
+                .anyMatch(t -> t.acceptsPortObjectClass(PythonTransientConnectionPortObject.class));
         }
 
         static PythonNodeProxy createProxy(final KnimeNodeBackend backend, final String nodeId) {

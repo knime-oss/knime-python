@@ -54,6 +54,7 @@ import java.util.OptionalInt;
 
 import org.knime.core.node.NodeLogger;
 import org.knime.core.node.port.PortObject;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.PythonGateway;
 import org.knime.python3.nodes.PurePythonNodeSetFactory.ResolvedPythonExtension;
 import org.knime.python3.nodes.ports.PythonTransientConnectionPortObject;
@@ -79,6 +80,8 @@ class PurePythonExtensionNodeProxyProvider implements NodeProxyProvider {
 
     protected final ResolvedPythonExtension m_extension;
 
+    private final String m_nodeId;
+
     /**
      * We hold on to the gateway here because the proxy provider is linked to a node, and if that node created a
      * {@link PythonTransientConnectionPortObject} we need to use this very same gateway for all downstream nodes using
@@ -95,6 +98,7 @@ class PurePythonExtensionNodeProxyProvider implements NodeProxyProvider {
 
     PurePythonExtensionNodeProxyProvider(final ResolvedPythonExtension extension, final String nodeId) {
         m_extension = extension;
+        m_nodeId = nodeId;
         m_proxyFactory = new CloseablePythonNodeProxyFactory(extension, nodeId);
     }
 
@@ -106,7 +110,17 @@ class PurePythonExtensionNodeProxyProvider implements NodeProxyProvider {
     @Override
     public NodeExecutionProxy getExecutionProxy(final PortObject[] inputPorts) {
         OptionalInt requiredPid = getRequiredPid(inputPorts);
-        return createPythonNode(requiredPid);
+        return createPythonNode(requiredPid, getExecutionThrottling());
+    }
+
+    /**
+     * Executions are subject to the {@link org.knime.python3.PythonExecutionThrottle} unless the node keeps its
+     * gateway open after the execution (connection-port sources). Those would hold a throttle permit until the node is
+     * reset, which could block all other Python executions.
+     */
+    private GatewayThrottling getExecutionThrottling() {
+        return m_extension.keepsGatewayOpenAfterExecution(m_nodeId) ? GatewayThrottling.UNTHROTTLED
+            : GatewayThrottling.THROTTLED;
     }
 
     private static OptionalInt getRequiredPid(final PortObject[] inputPorts) {
@@ -139,11 +153,12 @@ class PurePythonExtensionNodeProxyProvider implements NodeProxyProvider {
     }
 
     private CloseablePythonNodeProxy createPythonNode() {
-        return createPythonNode(OptionalInt.empty());
+        return createPythonNode(OptionalInt.empty(), GatewayThrottling.UNTHROTTLED);
     }
 
     @SuppressWarnings("resource") // the gateway is managed by the returned object
-    private CloseablePythonNodeProxy createPythonNode(final OptionalInt requiredPid) { // NOSONAR
+    private CloseablePythonNodeProxy createPythonNode(final OptionalInt requiredPid, // NOSONAR
+        final GatewayThrottling throttling) {
         try {
             PythonGateway<KnimeNodeBackend> gateway = null;
             if (requiredPid.isPresent()) {
@@ -161,7 +176,7 @@ class PurePythonExtensionNodeProxyProvider implements NodeProxyProvider {
             }
 
             if (gateway == null) {
-                gateway = m_extension.createGateway();
+                gateway = m_extension.createGateway(throttling);
                 // Holding on to the gateway is no problem here because it can be closed
                 // even if we have a reference to it.
                 m_cachedGateway = gateway;

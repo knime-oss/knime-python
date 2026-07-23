@@ -57,6 +57,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.knime.core.node.extension.CategoryExtension;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.PythonGateway;
 import org.knime.python3.nodes.extension.ExtensionNode;
 import org.knime.python3.nodes.proxy.PythonNodeProxy;
@@ -135,13 +136,26 @@ final class PythonNodeExtension {
     }
 
     /**
-     * Create a gateway for this Python node extension.
+     * Create a gateway for this Python node extension, {@link GatewayThrottling#UNTHROTTLED unthrottled}.
      *
      * @return A Python gateway for this Python extension
      * @throws IOException
      * @throws InterruptedException
      */
     public PythonGateway<KnimeNodeBackend> createGateway() throws IOException, InterruptedException {
-        return m_gatewayFactory.create();
+        return createGateway(GatewayThrottling.UNTHROTTLED);
+    }
+
+    /**
+     * Create a gateway for this Python node extension.
+     *
+     * @param throttling whether the gateway checkout is subject to the Python execution throttle
+     * @return A Python gateway for this Python extension
+     * @throws IOException
+     * @throws InterruptedException
+     */
+    public PythonGateway<KnimeNodeBackend> createGateway(final GatewayThrottling throttling)
+        throws IOException, InterruptedException {
+        return m_gatewayFactory.create(throttling);
     }
 }

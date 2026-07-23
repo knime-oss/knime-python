@@ -50,6 +50,7 @@ package org.knime.python3;
 
 import static java.util.stream.Collectors.toList;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -58,6 +59,7 @@ import java.net.ConnectException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -176,6 +178,53 @@ public class DefaultPythonGatewayTest {
         }
     }
 
+    /**
+     * Integration test for the {@link PythonExecutionThrottle} (Test 1): a throttle permit gates a real, live Python
+     * gateway/process for its whole lifetime, so with a capacity of {@code C} no more than {@code C} Python processes
+     * are ever alive at once - and, crucially, every task finishes (a leaked permit would deadlock the run).
+     *
+     * @throws Exception if a worker thread failed
+     */
+    @Test(timeout = 120_000)
+    public void testThrottleLimitsConcurrentLiveGateways() throws Exception {
+        final int capacity = 2;
+        final int tasks = 6;
+        final var throttle = new PythonExecutionThrottle(capacity, capacity);
+        final var liveGateways = new AtomicInteger();
+        final var peakConcurrent = new AtomicInteger();
+        final var completed = new AtomicInteger();
+        final var failure = new AtomicReference<Exception>();
+        final var startLatch = new CountDownLatch(1);
+
+        var threads = Stream.generate(() -> new Thread(() -> {
+            try {
+                startLatch.await();
+                try (var permit = throttle.acquire();
+                        var gateway = createGateway(DummyEntryPoint.class, "dummy_launcher.py")) {
+                    peakConcurrent.accumulateAndGet(liveGateways.incrementAndGet(), Math::max);
+                    Thread.sleep(300); // keep the process alive so any over-admission would overlap here
+                    liveGateways.decrementAndGet();
+                }
+                completed.incrementAndGet();
+            } catch (final Exception e) { // NOSONAR the failure is rethrown from the main thread
+                failure.set(e);
+            }
+        })).limit(tasks).collect(toList());
+
+        threads.forEach(Thread::start);
+        startLatch.countDown();
+        for (var thread : threads) {
+            thread.join();
+        }
+
+        if (failure.get() != null) {
+            throw failure.get();
+        }
+        assertEquals("every throttled task must finish (a leaked permit would deadlock the run)", tasks,
+            completed.get());
+        assertTrue("never more live Python gateways than the throttle capacity (peak was " + peakConcurrent.get() + ")",
+            peakConcurrent.get() <= capacity);
+    }
 
     private static BufferedReader getOutputReader(final PythonGateway<?> gateway) {
         return new BufferedReader(new InputStreamReader(gateway.getStandardOutputStream())); //NOSONAR just for testing

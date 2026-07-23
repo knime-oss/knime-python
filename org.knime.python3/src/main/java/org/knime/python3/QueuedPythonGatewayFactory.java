@@ -71,7 +71,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
+import org.knime.core.monitor.ProcessWatchdog;
+import org.knime.core.monitor.ProcessWatchdog.MemoryPressureListener;
 import org.knime.core.node.NodeLogger;
+import org.knime.core.util.SafeCloseable;
 import org.knime.externalprocessprovider.ExternalProcessProvider;
 import org.knime.python3.PythonGatewayCreationGate.PythonGatewayCreationGateListener;
 
@@ -116,7 +119,61 @@ public final class QueuedPythonGatewayFactory implements PythonGatewayFactory {
             }
         }
         PythonGatewayCreationGate.INSTANCE.awaitPythonGatewayCreationAllowedInterruptibly();
-        return m_queue.getNextGateway(description);
+        return throttled(description.getThrottling(), () -> m_queue.getNextGateway(description));
+    }
+
+    /**
+     * Applies {@link PythonExecutionThrottle throttling} to a gateway checkout: for a
+     * {@link GatewayThrottling#THROTTLED} checkout a permit is acquired first and released when the returned gateway is
+     * closed - or immediately if the checkout itself fails, so the permit never leaks. For an
+     * {@link GatewayThrottling#UNTHROTTLED} checkout the gateway is returned as-is. Package-private for testing.
+     *
+     * @param throttling the throttling behavior of the checkout
+     * @param gatewaySupplier supplies the actual gateway (e.g. {@code m_queue.getNextGateway(...)}); may throw
+     * @return the (possibly permit-holding) gateway
+     */
+    static <E extends PythonEntryPoint> PythonGateway<E> throttled(final GatewayThrottling throttling,
+        final ThrowingGatewaySupplier<E> gatewaySupplier) throws IOException, InterruptedException {
+        if (throttling != GatewayThrottling.THROTTLED) {
+            return gatewaySupplier.get();
+        }
+        final var permit = PythonExecutionThrottle.INSTANCE.acquire();
+        try {
+            // gatewaySupplier can throw (IOException/InterruptedException); the permit must not leak if it does.
+            return new PermitHoldingGateway<>(gatewaySupplier.get(), permit);
+        } catch (final Throwable th) { // NOSONAR: rethrown as-is; only closes the permit on the way out
+            permit.close();
+            throw th;
+        }
+    }
+
+    /** Supplies a {@link PythonGateway}, failing like the queue's {@code getNextGateway} does. */
+    @FunctionalInterface
+    interface ThrowingGatewaySupplier<E extends PythonEntryPoint> {
+        PythonGateway<E> get() throws IOException, InterruptedException;
+    }
+
+    /**
+     * Holds a {@link PythonExecutionThrottle.Permit} for the lifetime of the delegate gateway and releases it on
+     * {@link #close()}.
+     */
+    static final class PermitHoldingGateway<E extends PythonEntryPoint> extends ForwardingPythonGateway<E> { // package-private for testing
+
+        private final PythonExecutionThrottle.Permit m_permit;
+
+        PermitHoldingGateway(final PythonGateway<E> delegate, final PythonExecutionThrottle.Permit permit) {
+            super(delegate);
+            m_permit = permit;
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                super.close();
+            } finally {
+                m_permit.close();
+            }
+        }
     }
 
     /**
@@ -191,6 +248,8 @@ public final class QueuedPythonGatewayFactory implements PythonGatewayFactory {
 
         private final AtomicBoolean m_closed = new AtomicBoolean();
 
+        private final SafeCloseable m_pressureListenerHandle;
+
         /**
          * @param maxNumberOfIdlingGateways The maximum number of idling gateways that are held by the queue at any
          *            time, that is, the capacity of the queue.
@@ -228,6 +287,21 @@ public final class QueuedPythonGatewayFactory implements PythonGatewayFactory {
                     }
                 }
             });
+
+            m_pressureListenerHandle =
+                ProcessWatchdog.getInstance().registerMemoryPressureListener(new MemoryPressureListener() {
+                    @Override
+                    public void onPressureEnter() {
+                        // NB: The listener is called on the watchdog thread and must not block, evicting a gateway
+                        // can take a while though - so evict asynchronously.
+                        m_gatewayEvictor.execute(PythonGatewayQueue.this::evictAllIdlingGateways);
+                    }
+
+                    @Override
+                    public void onPressureExit() {
+                        // Nothing to do, pre-warming resumes with the next gateway checkout.
+                    }
+                });
         }
 
         private ExecutorService createThreadPoolExecutor(final String threadNamePrefix,
@@ -301,6 +375,10 @@ public final class QueuedPythonGatewayFactory implements PythonGatewayFactory {
 
         @SuppressWarnings("resource")
         private void enqueueGateway(final PythonGatewayDescription<?> description) {
+            if (ProcessWatchdog.getInstance().isUnderMemoryPressure()) {
+                // Do not pre-warm gateways while memory is scarce.
+                return;
+            }
             GatewayHolder holder = null;
             try {
                 holder = new GatewayHolder(m_actualFactory.create(description));
@@ -334,6 +412,7 @@ public final class QueuedPythonGatewayFactory implements PythonGatewayFactory {
         @Override
         public void close() {
             if (m_closed.compareAndSet(false, true)) {
+                m_pressureListenerHandle.close();
                 m_gatewayCreators.shutdownNow();
                 m_gatewayEvictor.shutdown();
                 try {
@@ -353,6 +432,14 @@ public final class QueuedPythonGatewayFactory implements PythonGatewayFactory {
                     Thread.currentThread().interrupt();
                 }
             }
+        }
+
+        private synchronized void evictAllIdlingGateways() {
+            var gatewaysToEvict = m_gateways.values().stream()//
+                .flatMap(Collection::stream)//
+                .collect(Collectors.toList());
+            LOGGER.infoWithFormat("Memory pressure: evicting %d idling queued gateways", gatewaysToEvict.size());
+            evictGateways(gatewaysToEvict);
         }
 
         private synchronized void evictExpiredGateways() {

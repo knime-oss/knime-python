@@ -77,6 +77,7 @@ import org.knime.core.webui.node.dialog.scripting.CodeGenerationRequest;
 import org.knime.core.webui.node.dialog.scripting.InputOutputModel;
 import org.knime.core.webui.node.dialog.scripting.ScriptingService;
 import org.knime.externalprocessprovider.ExternalProcessProvider;
+import org.knime.python3.GatewayThrottling;
 import org.knime.python3.scripting.nodes2.PythonScriptingService.ExecutableOption.ExecutableOptionType;
 import org.knime.python3.scripting.nodes2.PythonScriptingSession.ExecutionInfo;
 import org.knime.python3.scripting.nodes2.PythonScriptingSession.ExecutionStatus;
@@ -287,7 +288,8 @@ final class PythonScriptingService extends ScriptingService {
 
             // TODO report the progress of converting the tables using the ExecutionMonitor?
             m_interactiveSession = new PythonScriptingSession(pythonCommand,
-                PythonScriptingService.this::addConsoleOutputEvent, new DialogFileStoreHandlerSupplier());
+                PythonScriptingService.this::addConsoleOutputEvent, new DialogFileStoreHandlerSupplier(),
+                GatewayThrottling.UNTHROTTLED);
             m_interactiveSession.setupIO(inputData, getSupportedFlowVariables(), m_ports.getNumOutTables(),
                 m_ports.getNumOutImages(), m_ports.getNumOutObjects(), m_hasView, new ExecutionMonitor());
         }
